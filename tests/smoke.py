@@ -193,6 +193,98 @@ def rule_joke_list_rule_catches_bad_files(text):
             return f"the rule accepts a file with a {label}"
 
 
+def style_of(text):
+    m = re.search(r"<style\b[^>]*>(.*?)</style>", text, re.S | re.I)
+    return re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S) if m else ""
+
+
+def declarations(text, selector):
+    """Declarations of every top-level style block whose selector list contains selector."""
+    found = {}
+    for sel, body in re.findall(r"(?m)^\s*([^{}@]+?)\s*\{([^{}]*)\}", style_of(text)):
+        if selector in [x.strip() for x in sel.split(",")]:
+            for prop, val in re.findall(r"([a-z-]+)\s*:\s*([^;]+)", body):
+                found[prop] = val.strip()
+    return found
+
+
+def to_px(value):
+    m = re.fullmatch(r"([\d.]+)(px|rem|em)", value.strip())
+    if not m:
+        return None
+    return float(m.group(1)) * (1 if m.group(2) == "px" else 16)
+
+
+def rule_page_layout_centred(text):
+    body = declarations(text, "body")
+    if body.get("display") != "flex" or body.get("flex-direction") != "column":
+        return "page layout: body is not a flex column"
+    ids = re.findall(r'<(?:h1|div|button)\b[^>]*\bid="(title|joke|next)"', markup_only(text))
+    if ids != ["title", "joke", "next"]:
+        return f"page layout: markup order is {ids}, expected title, joke, next"
+    joke = declarations(text, "#joke")
+    if joke.get("flex") not in ("1", "1 1 0", "1 1 0%", "1 1 auto") and "flex-grow" not in joke:
+        return "page layout: joke has no free-space rule (flex: 1 or flex-grow)"
+    if joke.get("display") not in ("flex", "grid"):
+        return "page layout: joke is not a flex or grid container for centring"
+    if joke.get("align-items") != "center":
+        return "page layout: joke has no vertical centring rule (align-items: center)"
+    if joke.get("justify-content") != "center":
+        return "page layout: joke has no centring rule on the main axis (justify-content: center)"
+    if joke.get("text-align") != "center":
+        return "page layout: joke has no horizontal centring rule (text-align: center)"
+
+
+def rule_reading_font_size(text):
+    joke = declarations(text, "#joke").get("font-size")
+    if not joke:
+        return "font size: joke has no font-size"
+    clamp = re.fullmatch(r"clamp\(([^,]+),([^,]+),([^)]+)\)", joke)
+    biggest = to_px(clamp.group(3)) if clamp else to_px(joke)
+    if biggest is None:
+        return f"font size: cannot read joke font-size {joke}"
+    title = to_px(declarations(text, "#title").get("font-size", "2rem"))
+    button = to_px(declarations(text, "#next").get("font-size", "1rem"))
+    if title is None or button is None or biggest <= max(title, button):
+        return "font size: joke font is not larger than the title and button text"
+    if not clamp and not re.search(r"@media[^{]*max-width[^{]*\{[^{}]*#joke[^{}]*\{[^}]*font-size", style_of(text)):
+        return "font size: joke font does not scale down for phones (clamp or narrow media query)"
+
+
+def rule_phone_fit(text):
+    if not re.search(r'<meta\b[^>]*name="viewport"[^>]*width=device-width', text, re.I):
+        return "phone fit: no viewport meta tag"
+    joke = declarations(text, "#joke")
+    if joke.get("overflow-wrap") not in ("break-word", "anywhere") and joke.get("word-break") not in ("break-word", "break-all"):
+        return "phone fit: joke does not wrap long words (overflow-wrap or word-break)"
+    for sel, prop, val in re.findall(r"([^{}]+)\{[^{}]*?\b((?:min-)?width)\s*:\s*([^;}]+)", style_of(text)):
+        px = to_px(val)
+        if px is not None and px > 375:
+            return f"phone fit: fixed {prop} {val.strip()} is wider than a phone"
+
+
+def rule_page_rules_catch_broken_copies(text):
+    """The layout, font and phone-fit rules accept the app and reject broken copies of it."""
+    cases = [
+        (rule_page_layout_centred, "vertical centring", re.sub(r"(#joke \{[^}]*?)align-items:\s*center;", r"\1", text, 1)),
+        (rule_page_layout_centred, "horizontal centring", re.sub(r"(#joke \{[^}]*?)text-align:\s*center;", r"\1", text, 1)),
+        (rule_page_layout_centred, "free space", re.sub(r"(#joke \{[^}]*?)flex(?:-grow)?:[^;]*;", r"\1", text, 1)),
+        (rule_phone_fit, "viewport", re.sub(r"<meta name=\"viewport\"[^>]*>", "", text, 1)),
+        (rule_phone_fit, "wide width", text.replace("</style>", "  #joke { width: 600px; }\n</style>", 1)),
+        (rule_phone_fit, "word wrap", re.sub(r"(overflow-wrap|word-break):[^;]*;", "", text)),
+    ]
+    for rule, label, broken in cases:
+        if rule(text):
+            return f"the rule rejects the app itself: {rule(text)}"
+        if broken == text:
+            return f"could not build the {label} variant"
+        if not rule(broken):
+            return f"the rule accepts a page without {label}"
+    small = re.sub(r"(#joke \{[^}]*?)font-size:[^;]*;", r"\1font-size: 1.25rem;", text, 1)
+    if not rule_reading_font_size(small):
+        return "the font rule accepts a joke font smaller than the title with no scaling"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -203,6 +295,10 @@ RULES = [
     ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
     ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
     ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
+    ("page_layout_centred", rule_page_layout_centred),
+    ("reading_font_size", rule_reading_font_size),
+    ("phone_fit", rule_phone_fit),
+    ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
 ]
 
 
