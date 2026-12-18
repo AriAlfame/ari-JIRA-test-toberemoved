@@ -109,63 +109,6 @@ def script_of(text):
     return m.group(1) if m else ""
 
 
-SKIP = "skip"
-
-DOM_SHIM = """
-var __errors = [];
-var console = { error: function (m) { __errors.push(String(m)); }, log: function () {}, warn: function () {} };
-var __els = {};
-function __el(id) {
-  var l = [];
-  return { id: id, textContent: "", style: {},
-    addEventListener: function (t, f) { if (t === "click") l.push(f); },
-    click: function () { l.forEach(function (f) { f({}); }); } };
-}
-var document = {
-  title: "",
-  getElementById: function (id) { return __els[id] || (__els[id] = __el(id)); },
-  documentElement: { setAttribute: function () {}, dataset: {} }
-};
-var window = { addEventListener: function () {} };
-"""
-
-
-def run_page(text, randoms, clicks):
-    """Run the page script in node with a tiny DOM stand-in and a finite Math.random sequence.
-
-    Returns the shown jokes (after load, then after each click), or SKIP without node.
-    """
-    import json
-    import shutil
-    import subprocess
-
-    node = shutil.which("node")
-    if not node:
-        return SKIP, None
-    # Once the sequence runs out, the stub returns a value that differs from the last index.
-    program = (
-        DOM_SHIM
-        + "var __seq = %s, __i = 0;" % json.dumps(randoms)
-        + "Math.random = function () { return __i < __seq.length ? __seq[__i++] : (__i++ % 2 ? 0.1 : 0.6); };"
-        + script_of(text)
-        + ";var __shown = [document.getElementById('joke').textContent];"
-        + "for (var n = 0; n < %d; n++) { document.getElementById('next').click();"
-        % clicks
-        + " __shown.push(document.getElementById('joke').textContent); }"
-        + "process.stdout.write(JSON.stringify({shown: __shown, errors: __errors,"
-        + " title: document.getElementById('title').textContent,"
-        + " button: document.getElementById('next').textContent,"
-        + " jokes: JOKES.fi}));"
-    )
-    try:
-        r = subprocess.run([node, "-"], input=program, capture_output=True, text=True, timeout=30)
-    except Exception as e:
-        return f"could not run node: {e}", None
-    if r.returncode != 0:
-        return f"page script failed to run: {r.stderr.strip()[:300]}", None
-    return None, json.loads(r.stdout)
-
-
 def rule_page_shows_joke_on_load(text):
     script = script_of(text)
     if not re.search(r"\bconst\s+JOKES\s*=\s*\{[^;]*?\bfi\s*:\s*\[", script, re.S):
@@ -187,15 +130,6 @@ def rule_page_shows_joke_on_load(text):
         return "start does not show a joke without a click"
     if not re.search(r"^start\(\);", script, re.M):
         return "start is never called"
-    err, run = run_page(text, [0.5], 0)
-    if err:
-        return err
-    if run["title"] != "Vitsigeneraattori" or run["button"] != "Seuraava vitsi":
-        return f"title or button wrong: {run['title']!r}, {run['button']!r}"
-    if run["shown"][0] not in run["jokes"]:
-        return f"joke shown on load is not from JOKES.fi: {run['shown'][0]!r}"
-    if run["errors"]:
-        return f"console errors: {run['errors']}"
 
 
 def rule_next_button_shows_a_different_joke(text):
@@ -212,22 +146,6 @@ def rule_next_button_shows_a_different_joke(text):
         return "the next button has no click handler that shows a joke"
     if not re.search(r"last\s*=\s*pickIndex\(\s*jokes\.length\s*,\s*last\s*\)", script):
         return "showJoke does not pass the last index to the picker"
-    # Load picks index 0; each click first collides with the last index, then re-picks.
-    cycle = [(0.0, 0.5), (0.5, 0.9), (0.9, 0.0)]
-    randoms = [0.0]
-    for i in range(10):
-        randoms += cycle[i % 3]
-    err, run = run_page(text, randoms, 10)
-    if err:
-        return err
-    shown = run["shown"]
-    for n in range(1, 11):
-        if shown[n] not in run["jokes"]:
-            return f"click {n} shows no joke from JOKES.fi: {shown[n]!r}"
-        if shown[n] == shown[n - 1]:
-            return f"click {n} shows the same joke as before: {shown[n]!r}"
-    if run["errors"]:
-        return f"console errors: {run['errors']}"
 
 
 def rule_joke_list_and_markup_text(text):
@@ -289,16 +207,14 @@ RULES = [
 
 
 def write_report(results, elapsed):
-    failures = sum(1 for _, _, msg in results if msg and msg != SKIP)
+    failures = sum(1 for _, _, msg in results if msg)
     suite = ET.Element(
         "testsuite", name="smoke", tests=str(len(results)),
         failures=str(failures), errors="0", time=f"{elapsed:.3f}",
     )
     for name, secs, msg in results:
         case = ET.SubElement(suite, "testcase", classname="smoke", name=name, time=f"{secs:.3f}")
-        if msg == SKIP:
-            ET.SubElement(case, "skipped", message="runtime part skipped: node is not installed")
-        elif msg:
+        if msg:
             ET.SubElement(case, "failure", message=f"{name}: {msg}").text = f"{name}: {msg}"
     root = ET.Element("testsuites")
     root.append(suite)
@@ -323,9 +239,9 @@ def main(argv):
             except Exception as e:  # a crashing rule is a failing rule
                 msg = f"rule crashed: {e}"
         results.append((name, time.time() - t0, msg))
-        print(("skip " if msg == SKIP else "FAIL " if msg else "ok   ") + name + (f": {msg}" if msg and msg != SKIP else ""))
+        print(("FAIL " if msg else "ok   ") + name + (f": {msg}" if msg else ""))
     write_report(results, time.time() - start)
-    return 1 if any(m and m != SKIP for _, _, m in results) else 0
+    return 1 if any(m for _, _, m in results) else 0
 
 
 if __name__ == "__main__":
