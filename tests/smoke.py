@@ -104,6 +104,68 @@ def rule_no_hardcoded_text(text):
         return f"hardcoded text in attribute: {m.group(0)}"
 
 
+DOM_SHIM = """
+var __errors = [];
+var console = { error: function (m) { __errors.push(String(m)); }, log: function () {}, warn: function () {} };
+function __el(id) {
+  var listeners = [];
+  return {
+    id: id, textContent: "", style: {},
+    addEventListener: function (t, f) { if (t === "click") listeners.push(f); },
+    click: function () { listeners.forEach(function (f) { f({}); }); }
+  };
+}
+var __els = {};
+var document = {
+  title: "",
+  getElementById: function (id) { return __els[id] || (__els[id] = __el(id)); },
+  documentElement: { setAttribute: function () {}, dataset: {} }
+};
+var window = { addEventListener: function () {} };
+"""
+
+
+def open_page(text, randoms):
+    """Run the page script in QuickJS with a tiny DOM stand-in; only Math.random is scripted."""
+    import json
+    import quickjs
+
+    script = re.search(r"<script\b[^>]*>(.*)</script>", text, re.S | re.I).group(1)
+    ctx = quickjs.Context()
+    ctx.eval(DOM_SHIM)
+    ctx.eval(
+        "var __seq = %s, __i = 0;"
+        "Math.random = function () { return __seq[Math.min(__i++, __seq.length - 1)]; };"
+        % json.dumps(randoms)
+    )
+    ctx.eval(script + "\n;globalThis.__JOKES = JOKES;")
+    return ctx
+
+
+def rule_page_shows_joke_on_load(text):
+    import json
+
+    try:
+        ctx = open_page(text, [0.5])
+    except ImportError as e:
+        return f"the quickjs package is needed to run the page: {e}"
+    except Exception as e:
+        return f"page script failed to run: {e}"
+    jokes = json.loads(ctx.eval("JSON.stringify(__JOKES.fi || [])"))
+    if len(jokes) != 3:
+        return f"expected 3 Finnish jokes in JOKES.fi, found {len(jokes)}"
+    got = lambda i: ctx.eval(f"document.getElementById('{i}').textContent")
+    if got("title") != "Vitsigeneraattori":
+        return f"title is {got('title')!r}"
+    if got("next") != "Seuraava vitsi":
+        return f"button is {got('next')!r}"
+    if got("joke") not in jokes:
+        return f"joke shown on load is not from JOKES.fi: {got('joke')!r}"
+    errors = json.loads(ctx.eval("JSON.stringify(__errors)"))
+    if errors:
+        return f"console errors: {errors}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -111,6 +173,7 @@ RULES = [
     ("layout_style_markup_script", rule_layout),
     ("no_finnish_in_markup", rule_no_finnish),
     ("no_hardcoded_text_in_markup", rule_no_hardcoded_text),
+    ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
 ]
 
 
