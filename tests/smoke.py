@@ -278,6 +278,29 @@ def rule_finnish_list_is_complete(text):
         return f"a list with one joke duplicated does not fail the duplicate rule: {msg}"
 
 
+def rule_no_repeat_in_a_row_holds(text):
+    """The list has 20 or more distinct jokes and the picker re-picks on equality; a duplicate or a missing re-pick is rejected."""
+    def check(t):
+        msg = rule_joke_list_and_markup_text(t) or rule_next_button_shows_a_different_joke(t)
+        return msg
+
+    msg = check(text)
+    if msg:
+        return f"the app can repeat a joke in a row: {msg}"
+    block = re.search(r"\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    no_repick = re.sub(r"while\s*\(([^)]*?)index\s*===\s*last", r"while (\1false", text, count=1)
+    for label, broken in {
+        "a duplicated joke": with_finnish_jokes(text, items + [items[0]]),
+        "no re-pick on equality": no_repick,
+        "a list of one joke short of the minimum": with_finnish_jokes(text, items[:19]),
+    }.items():
+        if broken == text:
+            return f"could not build the {label} variant"
+        if not check(broken):
+            return f"the check accepts {label}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -292,6 +315,7 @@ RULES = [
     ("joke_line_break_shape", rule_joke_line_break_shape),
     ("joke_stem_guard", rule_joke_stem_guard),
     ("finnish_list_is_complete", rule_finnish_list_is_complete),
+    ("no_repeat_in_a_row_holds", rule_no_repeat_in_a_row_holds),
 ]
 
 
