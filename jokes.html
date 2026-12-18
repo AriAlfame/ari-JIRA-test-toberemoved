@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jokes</title>
+<style>
+  :root, [data-theme="light"] {
+    --bg: #fdf6e3;
+    --fg: #2b2b2b;
+    --accent: #2d7ff9;
+    --accent-fg: #ffffff;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 1rem;
+    box-sizing: border-box;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, sans-serif;
+  }
+  #joke {
+    min-height: 4rem;
+    max-width: 32rem;
+    font-size: 1.25rem;
+    text-align: center;
+    white-space: pre-line;
+  }
+  #next {
+    font-size: 1rem;
+    padding: 0.6rem 1.2rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--accent);
+    color: var(--accent-fg);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div id="joke"></div>
+<button id="next" type="button"></button>
+<script>
+const JOKES = {};
+
+const TEXTS = {
+  fi: {
+    title: "Vitsigeneraattori",
+    next: "Seuraava vitsi"
+  }
+};
+
+const STORAGE_KEY = "jokeGenerator.settings";
+const DEFAULT_SETTINGS = { language: "fi" };
+
+function start() {
+  const texts = TEXTS[DEFAULT_SETTINGS.language];
+  document.title = texts.title;
+  document.getElementById("title").textContent = texts.title;
+  document.getElementById("next").textContent = texts.next;
+}
+
+start();
+</script>
+</body>
+</html>
