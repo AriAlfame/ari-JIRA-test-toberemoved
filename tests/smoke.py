@@ -166,6 +166,33 @@ def rule_page_shows_joke_on_load(text):
         return f"console errors: {errors}"
 
 
+def rule_next_button_shows_a_different_joke(text):
+    import json
+
+    # Load picks index 0; each click first collides with the last index, then re-picks.
+    cycle = [(0.0, 0.5), (0.5, 0.9), (0.9, 0.0)]
+    randoms = [0.0]
+    for i in range(10):
+        randoms += cycle[i % 3]
+    try:
+        ctx = open_page(text, randoms)
+    except ImportError as e:
+        return f"the quickjs package is needed to run the page: {e}"
+    except Exception as e:
+        return f"page script failed to run: {e}"
+    jokes = json.loads(ctx.eval("JSON.stringify(__JOKES.fi || [])"))
+    shown = lambda: ctx.eval("document.getElementById('joke').textContent")
+    previous = shown()
+    for n in range(1, 11):
+        ctx.eval("document.getElementById('next').click()")
+        now = shown()
+        if now not in jokes:
+            return f"click {n} shows no joke from JOKES.fi: {now!r}"
+        if now == previous:
+            return f"click {n} shows the same joke as before: {now!r}"
+        previous = now
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -174,6 +201,7 @@ RULES = [
     ("no_finnish_in_markup", rule_no_finnish),
     ("no_hardcoded_text_in_markup", rule_no_hardcoded_text),
     ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
+    ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
 ]
 
 
