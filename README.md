@@ -8,3 +8,11 @@ the repository root, then open <http://localhost:8000/jokes.html>.
 Run the structural smoke check with `python3 tests/smoke.py`. It writes the
 JUnit report to `test-report.xml` in the repository root. To check another HTML
 file, pass its path: `python3 tests/smoke.py path/to/page.html`.
+
+## Manual Chrome checks
+
+- In a desktop-size window, confirm the title is at the top, the joke is
+  centred in the middle in a large font, and the button is below it.
+- At 375 px wide, confirm there is no horizontal scrollbar and all text is
+  visible.
+- At 375 px wide, show the longest joke and confirm it wraps inside the screen.
