@@ -285,6 +285,30 @@ def rule_page_rules_catch_broken_copies(text):
         return "the font rule accepts a joke font smaller than the title with no scaling"
 
 
+def rule_font_rule_examples(text):
+    """The font rule on copies of the app with other joke font sizes."""
+    def with_joke_font(value, extra=""):
+        out = re.sub(r"(#joke \{[^}]*?)font-size:[^;]*;", lambda m: m.group(1) + f"font-size: {value};", text, 1)
+        return out.replace("</style>", extra + "</style>", 1)
+
+    media = "  @media (max-width: 600px) { #joke { font-size: 1.5rem; } }\n"
+    cases = [
+        ("1.25rem with no scaling", with_joke_font("1.25rem"), True),
+        ("large but fixed size", with_joke_font("2.5rem"), True),
+        ("clamp below the title size", with_joke_font("clamp(1rem, 4vw, 1.25rem)"), True),
+        ("clamp above title and button", with_joke_font("clamp(1.75rem, 6vw, 2.5rem)"), False),
+        ("large size with a narrow media query", with_joke_font("2.5rem", media), False),
+    ]
+    for label, page, should_fail in cases:
+        msg = rule_reading_font_size(page)
+        if should_fail and not msg:
+            return f"the font rule accepts {label}"
+        if should_fail and "font size" not in msg:
+            return f"the font rule message does not name the rule for {label}: {msg}"
+        if not should_fail and msg:
+            return f"the font rule rejects {label}: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -298,6 +322,7 @@ RULES = [
     ("page_layout_centred", rule_page_layout_centred),
     ("reading_font_size", rule_reading_font_size),
     ("phone_fit", rule_phone_fit),
+    ("font_rule_examples", rule_font_rule_examples),
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
 ]
 
