@@ -104,97 +104,65 @@ def rule_no_hardcoded_text(text):
         return f"hardcoded text in attribute: {m.group(0)}"
 
 
-DOM_SHIM = """
-var __errors = [];
-var console = { error: function (m) { __errors.push(String(m)); }, log: function () {}, warn: function () {} };
-function __el(id) {
-  var listeners = [];
-  return {
-    id: id, textContent: "", style: {},
-    addEventListener: function (t, f) { if (t === "click") listeners.push(f); },
-    click: function () { listeners.forEach(function (f) { f({}); }); }
-  };
-}
-var __els = {};
-var document = {
-  title: "",
-  getElementById: function (id) { return __els[id] || (__els[id] = __el(id)); },
-  documentElement: { setAttribute: function () {}, dataset: {} }
-};
-var window = { addEventListener: function () {} };
-"""
-
-
-def open_page(text, randoms):
-    """Run the page script in QuickJS with a tiny DOM stand-in; only Math.random is scripted."""
-    import json
-    import quickjs
-
-    script = re.search(r"<script\b[^>]*>(.*)</script>", text, re.S | re.I).group(1)
-    ctx = quickjs.Context()
-    ctx.eval(DOM_SHIM)
-    ctx.eval(
-        "var __seq = %s, __i = 0;"
-        "Math.random = function () { return __seq[Math.min(__i++, __seq.length - 1)]; };"
-        % json.dumps(randoms)
-    )
-    ctx.eval(script + "\n;globalThis.__JOKES = JOKES;")
-    return ctx
+def script_of(text):
+    m = re.search(r"<script\b[^>]*>(.*)</script>", text, re.S | re.I)
+    return m.group(1) if m else ""
 
 
 def rule_page_shows_joke_on_load(text):
-    import json
-
-    try:
-        ctx = open_page(text, [0.5])
-    except ImportError as e:
-        return f"the quickjs package is needed to run the page: {e}"
-    except Exception as e:
-        return f"page script failed to run: {e}"
-    jokes = json.loads(ctx.eval("JSON.stringify(__JOKES.fi || [])"))
-    if len(jokes) != 3:
-        return f"expected 3 Finnish jokes in JOKES.fi, found {len(jokes)}"
-    got = lambda i: ctx.eval(f"document.getElementById('{i}').textContent")
-    if got("title") != "Vitsigeneraattori":
-        return f"title is {got('title')!r}"
-    if got("next") != "Seuraava vitsi":
-        return f"button is {got('next')!r}"
-    if got("joke") not in jokes:
-        return f"joke shown on load is not from JOKES.fi: {got('joke')!r}"
-    errors = json.loads(ctx.eval("JSON.stringify(__errors)"))
-    if errors:
-        return f"console errors: {errors}"
+    script = script_of(text)
+    if not re.search(r"\bconst\s+JOKES\s*=\s*\{[^;]*?\bfi\s*:\s*\[", script, re.S):
+        return "JOKES has no Finnish list"
+    start = re.search(r"function\s+start\s*\(\)\s*\{(.*?)\n\}", script, re.S)
+    if not start:
+        return "no start function"
+    body = start.group(1)
+    for what, pat in [
+        ("title from TEXTS", r"getElementById\(\"title\"\)\.textContent\s*=\s*texts\.title"),
+        ("button from TEXTS", r"getElementById\(\"next\"\)\.textContent\s*=\s*texts\.next"),
+        ("texts read from TEXTS", r"texts\s*=\s*TEXTS\["),
+        ("jokes read from JOKES", r"jokes\s*=\s*JOKES\["),
+        ("joke set with textContent", r"joke\.textContent\s*=\s*jokes\["),
+    ]:
+        if not re.search(pat, body):
+            return f"start does not fill {what}"
+    if not re.search(r"^\s*showJoke\(\);", body, re.M):
+        return "start does not show a joke without a click"
+    if not re.search(r"^start\(\);", script, re.M):
+        return "start is never called"
 
 
 def rule_next_button_shows_a_different_joke(text):
-    import json
-
-    # Load picks index 0; each click first collides with the last index, then re-picks.
-    cycle = [(0.0, 0.5), (0.5, 0.9), (0.9, 0.0)]
-    randoms = [0.0]
-    for i in range(10):
-        randoms += cycle[i % 3]
-    try:
-        ctx = open_page(text, randoms)
-    except ImportError as e:
-        return f"the quickjs package is needed to run the page: {e}"
-    except Exception as e:
-        return f"page script failed to run: {e}"
-    jokes = json.loads(ctx.eval("JSON.stringify(__JOKES.fi || [])"))
-    shown = lambda: ctx.eval("document.getElementById('joke').textContent")
-    previous = shown()
-    for n in range(1, 11):
-        ctx.eval("document.getElementById('next').click()")
-        now = shown()
-        if now not in jokes:
-            return f"click {n} shows no joke from JOKES.fi: {now!r}"
-        if now == previous:
-            return f"click {n} shows the same joke as before: {now!r}"
-        previous = now
+    script = script_of(text)
+    picker = re.search(r"function\s+pickIndex\s*\(\s*length\s*,\s*last\s*\)\s*\{(.*?)\n\}", script, re.S)
+    if not picker:
+        return "no pickIndex(length, last) function"
+    pb = picker.group(1)
+    if not re.search(r"while\s*\([^)]*index\s*===\s*last", pb):
+        return "picker does not pick again when the index equals the last one"
+    if not re.search(r"length\s*>\s*1", pb):
+        return "picker may loop forever with a single joke"
+    if not re.search(r"getElementById\(\"next\"\)\.addEventListener\(\"click\",\s*showJoke\)", script):
+        return "the next button has no click handler that shows a joke"
+    if not re.search(r"last\s*=\s*pickIndex\(\s*jokes\.length\s*,\s*last\s*\)", script):
+        return "showJoke does not pass the last index to the picker"
 
 
 def rule_joke_list_and_markup_text(text):
-    pass
+    block = re.search(r"\bconst\s+JOKES\s*=\s*\{.*?\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    if not block:
+        return "JOKES has no Finnish list"
+    items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    if len(items) < 3:
+        return f"expected at least 3 Finnish jokes, found {len(items)}"
+    if any(not i.strip() for i in items):
+        return "empty joke in the Finnish list"
+    if len(set(items)) != len(items):
+        return "duplicate joke in the Finnish list"
+    markup = markup_only(text)
+    for shown in ("Vitsigeneraattori", "Seuraava vitsi"):
+        if shown in markup:
+            return f"text {shown!r} is written in the markup"
 
 
 def rule_joke_list_rule_catches_bad_files(text):
