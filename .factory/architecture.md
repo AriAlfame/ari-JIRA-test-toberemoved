@@ -18,5 +18,6 @@
 - No per-language branching for jokes and no hardcoded user-visible text outside `TEXTS`. (found: Confluence page 2058649604 v1, Jokes data and UI texts)
 - Every localStorage call is in try/catch and bad stored values fall back to defaults per field. (found: Confluence page 2058649604 v1, Settings)
 - Decorations have pointer-events none and respect the reduce-motion preference. (found: Confluence page 2058649604 v1, Themes; spec page 2058944517 v2, chapter 4)
+- Every test the tests step adds to the smoke check comes with the real rule logic it needs, written in the same step and never an empty stub, because the implementing step may not edit tests; a test never needs a package outside the Python standard library. (you: recommended)
 
 ## Example feature
