@@ -301,6 +301,31 @@ def rule_no_repeat_in_a_row_holds(text):
             return f"the check accepts {label}"
 
 
+def rule_question_and_answer_on_two_lines(text):
+    """The joke element is styled white-space: pre-line and set with textContent, and a joke with a line break has two parts; the check rejects a missing pre-line."""
+    def check(t):
+        rule = re.search(r"#joke\s*\{([^}]*)\}", t)
+        if not rule or not re.search(r"white-space\s*:\s*pre-line", rule.group(1)):
+            return "#joke is not styled with white-space: pre-line"
+        if not re.search(r"joke\.textContent\s*=\s*jokes\[", script_of(t)):
+            return "the joke is not set with textContent"
+        block = re.search(r"\bfi\s*:\s*\[(.*?)\]", t, re.S)
+        if not any("\\n" in i for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))):
+            return "no joke has a line break between question and answer"
+
+    msg = check(text)
+    if msg:
+        return f"a question and answer would not show on two lines: {msg}"
+    for label, broken in {
+        "pre-line replaced by normal": text.replace("white-space: pre-line", "white-space: normal", 1),
+        "no line break in any joke": text.replace("\\n", " "),
+    }.items():
+        if broken == text:
+            return f"could not build the {label} variant"
+        if not check(broken):
+            return f"the check accepts a file with {label}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -316,6 +341,7 @@ RULES = [
     ("joke_stem_guard", rule_joke_stem_guard),
     ("finnish_list_is_complete", rule_finnish_list_is_complete),
     ("no_repeat_in_a_row_holds", rule_no_repeat_in_a_row_holds),
+    ("question_and_answer_on_two_lines", rule_question_and_answer_on_two_lines),
 ]
 
 
