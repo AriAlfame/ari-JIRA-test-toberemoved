@@ -309,6 +309,32 @@ def rule_font_rule_examples(text):
             return f"the font rule rejects {label}: {msg}"
 
 
+def rule_phone_fit_examples(text):
+    """The phone-fit rule on copies of the app, and its message names the rule."""
+    def add_style(css):
+        return text.replace("</style>", css + "\n</style>", 1)
+
+    no_wrap = re.sub(r"(overflow-wrap|word-break):[^;]*;", "", text)
+    cases = [
+        ("no word wrap", no_wrap, True),
+        ("width 600px added", add_style("  #joke { width: 600px; }"), True),
+        ("min-width 40rem added", add_style("  #next { min-width: 40rem; }"), True),
+        ("no viewport tag", re.sub(r"<meta name=\"viewport\"[^>]*>", "", text, 1), True),
+        ("word-break instead of overflow-wrap", no_wrap.replace("</style>", "  #joke { word-break: break-word; }\n</style>", 1), False),
+        ("narrow fixed width and relative max-width", add_style("  #next { width: 300px; max-width: 100%; }"), False),
+    ]
+    for label, page, should_fail in cases:
+        if page == text:
+            return f"could not build the {label} variant"
+        msg = rule_phone_fit(page)
+        if should_fail and not msg:
+            return f"the phone-fit rule accepts {label}"
+        if should_fail and "phone fit" not in msg:
+            return f"the phone-fit message does not name the rule for {label}: {msg}"
+        if not should_fail and msg:
+            return f"the phone-fit rule rejects {label}: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -323,6 +349,7 @@ RULES = [
     ("reading_font_size", rule_reading_font_size),
     ("phone_fit", rule_phone_fit),
     ("font_rule_examples", rule_font_rule_examples),
+    ("phone_fit_examples", rule_phone_fit_examples),
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
 ]
 
