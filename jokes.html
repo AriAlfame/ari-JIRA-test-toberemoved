@@ -66,8 +66,12 @@ const TEXTS = {
 const STORAGE_KEY = "jokeGenerator.settings";
 const DEFAULT_SETTINGS = { language: "fi" };
 
-function pickIndex(length) {
-  return Math.floor(Math.random() * length);
+function pickIndex(length, last) {
+  let index = Math.floor(Math.random() * length);
+  while (length > 1 && index === last) {
+    index = Math.floor(Math.random() * length);
+  }
+  return index;
 }
 
 function start() {
@@ -76,7 +80,14 @@ function start() {
   document.getElementById("title").textContent = texts.title;
   document.getElementById("next").textContent = texts.next;
   const jokes = JOKES[DEFAULT_SETTINGS.language];
-  document.getElementById("joke").textContent = jokes[pickIndex(jokes.length)];
+  const joke = document.getElementById("joke");
+  let last = -1;
+  function showJoke() {
+    last = pickIndex(jokes.length, last);
+    joke.textContent = jokes[last];
+  }
+  document.getElementById("next").addEventListener("click", showJoke);
+  showJoke();
 }
 
 start();
