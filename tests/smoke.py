@@ -155,11 +155,31 @@ def rule_next_button_shows_a_different_joke(text):
         return "showJoke does not pass the last index to the picker"
 
 
+SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"', "'": "'", "/": "/"}
+ESCAPE = re.compile(r"\\(?:u\{([0-9A-Fa-f]+)\}|u([0-9A-Fa-f]{4})|x([0-9A-Fa-f]{2})|(.))", re.S)
+
+
+def decode_js_string(src):
+    """The runtime value of a JS string literal's contents; unsupported escapes raise ValueError."""
+    def one(m):
+        code = m.group(1) or m.group(2) or m.group(3)
+        if code:
+            return chr(int(code, 16))
+        if m.group(4) in SIMPLE_ESCAPES:
+            return SIMPLE_ESCAPES[m.group(4)]
+        raise ValueError(f"unsupported escape \\{m.group(4)}")
+    return ESCAPE.sub(one, src)
+
+
 def rule_joke_list_and_markup_text(text):
-    block = re.search(r"\bconst\s+JOKES\s*=\s*\{.*?\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    block = re.search(r"\bconst\s+JOKES\s*=\s*\{.*?\bfi\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", text, re.S)
     if not block:
         return "JOKES has no Finnish list"
-    items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    raw = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    try:
+        items = [decode_js_string(i) for i in raw]
+    except ValueError as e:
+        return f"joke list uses an {e}"
     if len(items) < 20:
         return f"expected at least 20 Finnish jokes, found {len(items)}"
     if any(not i.strip() for i in items):
@@ -167,8 +187,7 @@ def rule_joke_list_and_markup_text(text):
     if len(set(items)) != len(items):
         return "duplicate joke in the Finnish list"
     for i in items:
-        # items are source text, so a line break is the two characters \n
-        parts = i.split("\\n")
+        parts = i.split("\n")
         if len(parts) > 2 or (len(parts) == 2 and not all(p.strip() for p in parts)):
             return f"joke needs one line break between a non-empty question and answer: {i}"
     for i in items:
@@ -310,7 +329,8 @@ def rule_question_and_answer_on_two_lines(text):
         if not re.search(r"joke\.textContent\s*=\s*jokes\[", script_of(t)):
             return "the joke is not set with textContent"
         block = re.search(r"\bfi\s*:\s*\[(.*?)\]", t, re.S)
-        if not any("\\n" in i for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))):
+        raw = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+        if not any("\n" in decode_js_string(i) for i in raw):
             return "no joke has a line break between question and answer"
 
     msg = check(text)
@@ -338,6 +358,30 @@ def rule_list_ready_for_read_through(text):
             return f"the stem guard accepts a joke with the stem {stem!r}"
 
 
+def rule_joke_escapes_are_decoded(text):
+    """The joke list rule reads jokes as the browser does: an escaped backslash is no line break, escaped letters spell the stem, unsupported escapes are rejected."""
+    filler = [f"Kysymys {i}?\\nVastaus {i}." for i in range(20)]
+
+    def verdict(joke):
+        return rule_joke_list_and_markup_text(with_finnish_jokes(text, filler + [joke]))
+
+    for bad in (
+        "\\u0076aali",
+        "Kysymys?\\nVastaus \\u{76}aali.",
+        "Kysymys?\\nVastaus \\x76aali.",
+        "Kysymys?\\nJ\\u0055MALA.",
+        "A\\u000aB\\nC",
+        "Kysymys?\\u000a",
+        "Kysymys\\qvastaus.",
+    ):
+        if not verdict(bad):
+            return f"the rule accepts {bad!r}"
+    for good in ("A\\\\nB.", "Kysymys?\\u000aVastaus.", "Kysymys?\\nVastaus \\u00e4."):
+        msg = verdict(good)
+        if msg:
+            return f"the rule rejects {good!r}: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -355,6 +399,7 @@ RULES = [
     ("no_repeat_in_a_row_holds", rule_no_repeat_in_a_row_holds),
     ("question_and_answer_on_two_lines", rule_question_and_answer_on_two_lines),
     ("list_ready_for_read_through", rule_list_ready_for_read_through),
+    ("joke_escapes_are_decoded", rule_joke_escapes_are_decoded),
 ]
 
 
