@@ -19,3 +19,4 @@
 ## Testing
 - No test framework; each chapter's Done when list is checked manually and the browser console must be clean. These lists are the acceptance criteria. (found: Confluence spec page 2058944517 v2, not in scope; page 2058649604 v1, Testing)
 - The one automated check is a standard-library Python smoke script that writes a JUnit XML report; it tests only structure (no external URLs, one app file, required constants) and a chapter may extend it with a structural check but never adds a dependency. (lead's call)
+- A ticket may add to the smoke check only plain asserts on the page text; no helper rules, parsers or tests of tests. (you: recommended)
