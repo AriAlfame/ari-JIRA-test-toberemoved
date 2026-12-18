@@ -623,6 +623,18 @@ def rule_english_jokes_at_least_20(text):
     assert count >= 20, f"JOKES.en has {count} string entries, need at least 20"
 
 
+def rule_english_text_keys_match_finnish(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    keys = {}
+    for lang in ("fi", "en"):
+        inner = re.search(r"\b" + lang + r"\s*:\s*\{([^}]*)\}", section.group(1))
+        assert inner, f"TEXTS has no {lang} object"
+        keys[lang] = set(re.findall(r"^\s*(\w+)\s*:", inner.group(1), re.M))
+    assert "title" in keys["fi"] and "next" in keys["fi"], "Finnish texts lack title or next"
+    assert keys["en"] == keys["fi"], f"English text keys {sorted(keys['en'])} differ from Finnish {sorted(keys['fi'])}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -648,6 +660,7 @@ RULES = [
     ("phone_fit_examples", rule_phone_fit_examples),
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
     ("english_jokes_at_least_20", rule_english_jokes_at_least_20),
+    ("english_text_keys_match_finnish", rule_english_text_keys_match_finnish),
 ]
 
 
