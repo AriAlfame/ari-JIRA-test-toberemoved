@@ -11,8 +11,8 @@
 - The theme is an attribute on the html element (data-theme). Colours come only from CSS variables defined per theme. Decorations that belong to one theme sit behind that theme's selector, or JS creates them only while the theme is on and removes them after; decorations have pointer-events none. (found: Confluence page 2058649604 v1, Themes)
 - With reduce motion on in the OS, decorative animation stops and static decorations are fine. (found: Confluence spec page 2058944517 v2, chapter 4)
 - Beside the app file there is only a small standard-library Python smoke check in a tests folder, which the factory needs to run; it reads the app file as text and checks structural rules, and it is not a test framework. (lead's call)
-- A plain assertion may use substring checks, counting matches with a regex or split, and simple comparisons of the numbers found that way; it never parses CSS or JS. (you: recommended)
 - The app file is jokes.html in the repository root and the smoke script is smoke.py in the tests folder. (found: the spec names the app file jokes.html in the repository root; the smoke script is named smoke in the tests folder)
+- Structural assertions may use short bounded regex or split operations to select the known joke and text sections, count string entries, and compare complete text-key sets; this limited source-text extraction is allowed, but a general JS or CSS parser is not. (you: recommended)
 
 ## Review checklist
 - Only the single HTML file holds app code; no separate js or css, no build files, no package manifest, no external URLs. (found: Confluence page 2058649604 v1, Overall)
@@ -20,6 +20,7 @@
 - No per-language branching for jokes and no hardcoded user-visible text outside `TEXTS`. (found: Confluence page 2058649604 v1, Jokes data and UI texts)
 - Every localStorage call is in try/catch and bad stored values fall back to defaults per field. (found: Confluence page 2058649604 v1, Settings)
 - Decorations have pointer-events none and respect the reduce-motion preference. (found: Confluence page 2058649604 v1, Themes; spec page 2058944517 v2, chapter 4)
-- Every test the tests step adds to the smoke check is a plain assertion about a fact in the app file read as text, for example that the English joke list has 20 or more strings; no checker rule functions, no parsers, no modified-copy tests, no tests of tests; standard library only. (you: recommended)
+- New smoke cases are tiny functions registered in the existing runner, with plain assertions on the app source and only minimal local text selection; no general JS or CSS parser, joke-policy filter, mutation test, test of tests, or new dependency. Check failures must reach the existing named JUnit results. (you: recommended)
+- Plans name the exact existing architecture headings they reference. Each new automated red slice names its structural assertion and the absent feature that makes it fail; an already-passing guard or a pending human check is not a separate red slice, and a source-text assertion is not evidence that browser behaviour works. (lead's call)
 
 ## Example feature
