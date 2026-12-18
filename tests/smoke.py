@@ -159,6 +159,11 @@ def rule_joke_list_and_markup_text(text):
         return "empty joke in the Finnish list"
     if len(set(items)) != len(items):
         return "duplicate joke in the Finnish list"
+    for i in items:
+        # items are source text, so a line break is the two characters \n
+        parts = i.split("\\n")
+        if len(parts) > 2 or (len(parts) == 2 and not all(p.strip() for p in parts)):
+            return f"joke needs one line break between a non-empty question and answer: {i}"
     markup = markup_only(text)
     for shown in ("Vitsigeneraattori", "Seuraava vitsi"):
         if shown in markup:
