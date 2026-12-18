@@ -214,18 +214,30 @@ def collect(blocks, selector):
     return found
 
 
+def in_source_order(text):
+    """Style blocks in source order as (max-width limit in px or None, selector, body)."""
+    out = []
+    pattern = MEDIA + r"|([^{}@]+?)\s*\{([^{}]*)\}"
+    for m in re.finditer(pattern, style_of(text)):
+        if m.group(1):
+            limit = float(m.group(1)) * (1 if m.group(2) == "px" else 16)
+            out += [(limit, sel, body) for sel, body in parse_blocks(m.group(3))]
+        else:
+            out.append((None, m.group(4), m.group(5)))
+    return out
+
+
 def declarations(text, selector):
     """Declarations of the style blocks outside media queries whose selector list contains selector."""
-    return collect(parse_blocks(re.sub(MEDIA, "", style_of(text))), selector)
+    return collect([(sel, body) for limit, sel, body in in_source_order(text) if limit is None], selector)
 
 
 def declarations_at(text, selector, viewport):
-    """Declarations that apply at a viewport width in px: the plain ones, then the max-width media ones."""
-    found = declarations(text, selector)
-    for limit, unit, inner in re.findall(MEDIA, style_of(text)):
-        if viewport <= float(limit) * (1 if unit == "px" else 16):
-            found.update(collect(parse_blocks(inner), selector))
-    return found
+    """Declarations that apply at a viewport width in px, the later one winning as in CSS."""
+    return collect(
+        [(sel, body) for limit, sel, body in in_source_order(text) if limit is None or viewport <= limit],
+        selector,
+    )
 
 
 def to_px(value):
@@ -282,6 +294,8 @@ def rule_page_layout_centred(text):
     ids = re.findall(r'<(?:h1|div|button)\b[^>]*\bid="(title|joke|next)"', markup_only(text))
     if ids != ["title", "joke", "next"]:
         return f"page layout: markup order is {ids}, expected title, joke, next"
+    if body.get("min-height") not in ("100vh", "100dvh", "100svh") and body.get("height") not in ("100vh", "100dvh", "100svh"):
+        return "page layout: body has no viewport height, so the joke has no free space (min-height: 100vh)"
     joke = declarations(text, "#joke")
     if not grows(joke):
         return "page layout: joke has no free-space rule (positive flex or flex-grow)"
@@ -337,6 +351,7 @@ def rule_page_rules_catch_broken_copies(text):
         (rule_page_layout_centred, "vertical centring", re.sub(r"(#joke \{[^}]*?)align-items:\s*center;", r"\1", text, 1)),
         (rule_page_layout_centred, "horizontal centring", re.sub(r"(#joke \{[^}]*?)text-align:\s*center;", r"\1", text, 1)),
         (rule_page_layout_centred, "free space", re.sub(r"(#joke \{[^}]*?)flex(?:-grow)?:[^;]*;", r"\1", text, 1)),
+        (rule_page_layout_centred, "viewport height", re.sub(r"min-height:\s*100vh;", "", text, 1)),
         (rule_page_layout_centred, "positive growth", re.sub(r"(#joke \{[^}]*?)flex:[^;]*;", r"\1flex-grow: 0;", text, 1)),
         (rule_phone_fit, "viewport", re.sub(r"<meta name=\"viewport\"[^>]*>", "", text, 1)),
         (rule_phone_fit, "wide width", text.replace("</style>", "  #joke { width: 600px; }\n</style>", 1)),
@@ -367,6 +382,7 @@ def rule_font_rule_examples(text):
         ("1.25rem with no scaling", with_joke_font("1.25rem"), True),
         ("large but fixed size", with_joke_font("2.5rem"), True),
         ("clamp below the title size", with_joke_font("clamp(1rem, 4vw, 1.25rem)"), True),
+        ("a later base rule that overrides the phone media query", with_joke_font("2.5rem", media + "  #joke { font-size: 2.5rem; }\n"), True),
         ("a phone media query that makes the joke bigger", with_joke_font("2.5rem", bigger), True),
         ("a phone media query that makes the joke smaller than the title", with_joke_font("2.5rem", smaller), True),
         ("clamp that is smaller than the title at phone width", with_joke_font("clamp(1rem, 6vw, 2.5rem)"), True),
