@@ -90,12 +90,27 @@ def rule_no_finnish(text):
         return f"Finnish word found in markup: {m.group(0)}"
 
 
+def rule_no_hardcoded_text(text):
+    markup = re.sub(r"<!--.*?-->", "", markup_only(text), flags=re.S)
+    m = re.search(r"<title\b[^>]*>\s*([^<\s][^<]*)</title>", markup, re.I)
+    if m:
+        return f"hardcoded title text: {m.group(1).strip()}"
+    body = re.search(r"<body\b.*", markup, re.S | re.I)
+    m = re.search(r">\s*([^<\s][^<]*)<", body.group(0) if body else "")
+    if m:
+        return f"hardcoded text in body markup: {m.group(1).strip()}"
+    m = re.search(r"\b(?:aria-label|alt|placeholder|title)\s*=\s*[\"']\s*[^\"'\s]", markup, re.I)
+    if m:
+        return f"hardcoded text in attribute: {m.group(0)}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
     ("required_constants", rule_constants),
     ("layout_style_markup_script", rule_layout),
     ("no_finnish_in_markup", rule_no_finnish),
+    ("no_hardcoded_text_in_markup", rule_no_hardcoded_text),
 ]
 
 
