@@ -638,6 +638,24 @@ def rule_english_text_keys_match_finnish(text):
     assert keys["en"] == keys["fi"], f"English text keys {sorted(keys['en'])} differ from Finnish {sorted(keys['fi'])}"
 
 
+def rule_english_text_values(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    inner = re.search(r"\ben\s*:\s*\{([^}]*)\}", section.group(1))
+    assert inner, "TEXTS has no en object"
+    assert re.search(r'^\s*title\s*:\s*"Joke generator"\s*,?\s*$', inner.group(1), re.M), "TEXTS.en.title is not \"Joke generator\""
+    assert re.search(r'^\s*next\s*:\s*"Next joke"\s*,?\s*$', inner.group(1), re.M), "TEXTS.en.next is not \"Next joke\""
+
+
+def rule_english_question_and_answer_in_one_string(text):
+    section = re.search(r"\bconst\s+JOKES\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no JOKES section"
+    block = re.search(r"\ben\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", section.group(1))
+    assert block, "JOKES has no English list"
+    strings = re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))
+    assert any("\\n" in item for item in strings), "no English joke has a line break inside one string"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -664,6 +682,8 @@ RULES = [
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
     ("english_jokes_at_least_20", rule_english_jokes_at_least_20),
     ("english_text_keys_match_finnish", rule_english_text_keys_match_finnish),
+    ("english_text_values", rule_english_text_values),
+    ("english_question_and_answer_in_one_string", rule_english_question_and_answer_in_one_string),
 ]
 
 
