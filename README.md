@@ -14,3 +14,11 @@ shape, and word-stem guard. At merge review, manually check in Chrome that
 clicking “Seuraava vitsi” 30 times never repeats the same joke twice in a row,
 and that a question-and-answer joke appears on two lines. Read the entire list
 for politics, religion, swearing, or meanness about any group, then approve it.
+
+## Manual Chrome checks
+
+- In a desktop-size window, confirm the title is at the top, the joke is
+  centred in the middle in a large font, and the button is below it.
+- At 375 px wide, confirm there is no horizontal scrollbar and all text is
+  visible.
+- At 375 px wide, show the longest joke and confirm it wraps inside the screen.
