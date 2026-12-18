@@ -198,13 +198,33 @@ def style_of(text):
     return re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S) if m else ""
 
 
-def declarations(text, selector):
-    """Declarations of every top-level style block whose selector list contains selector."""
+MEDIA = r"@media[^{]*?max-width\s*:\s*([\d.]+)(px|em|rem)[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}"
+
+
+def parse_blocks(css):
+    return re.findall(r"([^{}@]+?)\s*\{([^{}]*)\}", css)
+
+
+def collect(blocks, selector):
     found = {}
-    for sel, body in re.findall(r"(?m)^\s*([^{}@]+?)\s*\{([^{}]*)\}", style_of(text)):
+    for sel, body in blocks:
         if selector in [x.strip() for x in sel.split(",")]:
             for prop, val in re.findall(r"([a-z-]+)\s*:\s*([^;]+)", body):
                 found[prop] = val.strip()
+    return found
+
+
+def declarations(text, selector):
+    """Declarations of the style blocks outside media queries whose selector list contains selector."""
+    return collect(parse_blocks(re.sub(MEDIA, "", style_of(text))), selector)
+
+
+def declarations_at(text, selector, viewport):
+    """Declarations that apply at a viewport width in px: the plain ones, then the max-width media ones."""
+    found = declarations(text, selector)
+    for limit, unit, inner in re.findall(MEDIA, style_of(text)):
+        if viewport <= float(limit) * (1 if unit == "px" else 16):
+            found.update(collect(parse_blocks(inner), selector))
     return found
 
 
@@ -215,6 +235,46 @@ def to_px(value):
     return float(m.group(1)) * (1 if m.group(2) == "px" else 16)
 
 
+def length_at(value, viewport):
+    """A length such as 1.5rem, 6vw or 1rem + 2vw in px at a viewport width, or None."""
+    total = 0.0
+    for term in re.sub(r"^calc\((.*)\)$", r"\1", value.strip()).split("+"):
+        term = term.strip()
+        vw = re.fullmatch(r"([\d.]+)vw", term)
+        px = to_px(term)
+        if vw:
+            total += float(vw.group(1)) * viewport / 100
+        elif px is not None:
+            total += px
+        else:
+            return None
+    return total
+
+
+def font_size_at(text, selector, viewport, default):
+    value = declarations_at(text, selector, viewport).get("font-size", default)
+    clamp = re.fullmatch(r"clamp\(([^,]+),([^,]+),([^)]+)\)", value)
+    if not clamp:
+        return length_at(value, viewport)
+    low, mid, high = (length_at(part, viewport) for part in clamp.groups())
+    if None in (low, mid, high):
+        return None
+    return max(low, min(mid, high))
+
+
+def grows(joke):
+    """True when the joke's flex-grow is positive."""
+    if "flex-grow" in joke:
+        grow = joke["flex-grow"]
+    else:
+        flex = joke.get("flex", "0").split()
+        grow = "1" if flex[0] == "auto" else flex[0]
+    try:
+        return float(grow) > 0
+    except ValueError:
+        return False
+
+
 def rule_page_layout_centred(text):
     body = declarations(text, "body")
     if body.get("display") != "flex" or body.get("flex-direction") != "column":
@@ -223,8 +283,8 @@ def rule_page_layout_centred(text):
     if ids != ["title", "joke", "next"]:
         return f"page layout: markup order is {ids}, expected title, joke, next"
     joke = declarations(text, "#joke")
-    if joke.get("flex") not in ("1", "1 1 0", "1 1 0%", "1 1 auto") and "flex-grow" not in joke:
-        return "page layout: joke has no free-space rule (flex: 1 or flex-grow)"
+    if not grows(joke):
+        return "page layout: joke has no free-space rule (positive flex or flex-grow)"
     if joke.get("display") not in ("flex", "grid"):
         return "page layout: joke is not a flex or grid container for centring"
     if joke.get("align-items") != "center":
@@ -236,18 +296,21 @@ def rule_page_layout_centred(text):
 
 
 def rule_reading_font_size(text):
-    joke = declarations(text, "#joke").get("font-size")
-    if not joke:
+    if not declarations(text, "#joke").get("font-size"):
         return "font size: joke has no font-size"
-    clamp = re.fullmatch(r"clamp\(([^,]+),([^,]+),([^)]+)\)", joke)
-    biggest = to_px(clamp.group(3)) if clamp else to_px(joke)
-    if biggest is None:
-        return f"font size: cannot read joke font-size {joke}"
-    title = to_px(declarations(text, "#title").get("font-size", "2rem"))
-    button = to_px(declarations(text, "#next").get("font-size", "1rem"))
-    if title is None or button is None or biggest <= max(title, button):
-        return "font size: joke font is not larger than the title and button text"
-    if not clamp and not re.search(r"@media[^{]*max-width[^{]*\{[^{}]*#joke[^{}]*\{[^}]*font-size", style_of(text)):
+    sizes = {}
+    for label, viewport in (("desktop", 1280), ("phone", 375)):
+        sizes[label] = (
+            font_size_at(text, "#joke", viewport, ""),
+            font_size_at(text, "#title", viewport, "2rem"),
+            font_size_at(text, "#next", viewport, "1rem"),
+        )
+        if None in sizes[label]:
+            return f"font size: cannot read the font sizes at {label} width"
+        joke, title, button = sizes[label]
+        if joke <= max(title, button):
+            return f"font size: joke font is not larger than the title and button text at {label} width"
+    if sizes["phone"][0] >= sizes["desktop"][0]:
         return "font size: joke font does not scale down for phones (clamp or narrow media query)"
 
 
@@ -257,10 +320,15 @@ def rule_phone_fit(text):
     joke = declarations(text, "#joke")
     if joke.get("overflow-wrap") not in ("break-word", "anywhere") and joke.get("word-break") not in ("break-word", "break-all"):
         return "phone fit: joke does not wrap long words (overflow-wrap or word-break)"
-    for sel, prop, val in re.findall(r"([^{}]+)\{[^{}]*?\b((?:min-)?width)\s*:\s*([^;}]+)", style_of(text)):
-        px = to_px(val)
-        if px is not None and px > 375:
-            return f"phone fit: fixed {prop} {val.strip()} is wider than a phone"
+    css = style_of(text)
+    blocks = parse_blocks(re.sub(MEDIA, "", css))
+    for _, _, inner in re.findall(MEDIA, css):
+        blocks += parse_blocks(inner)
+    for sel, body in blocks:
+        for prop, val in re.findall(r"(?:^|[;\s])(width|min-width)\s*:\s*([^;]+)", body):
+            px = to_px(val)
+            if px is not None and px > 375:
+                return f"phone fit: fixed {prop} {val.strip()} is wider than a phone"
 
 
 def rule_page_rules_catch_broken_copies(text):
@@ -269,6 +337,7 @@ def rule_page_rules_catch_broken_copies(text):
         (rule_page_layout_centred, "vertical centring", re.sub(r"(#joke \{[^}]*?)align-items:\s*center;", r"\1", text, 1)),
         (rule_page_layout_centred, "horizontal centring", re.sub(r"(#joke \{[^}]*?)text-align:\s*center;", r"\1", text, 1)),
         (rule_page_layout_centred, "free space", re.sub(r"(#joke \{[^}]*?)flex(?:-grow)?:[^;]*;", r"\1", text, 1)),
+        (rule_page_layout_centred, "positive growth", re.sub(r"(#joke \{[^}]*?)flex:[^;]*;", r"\1flex-grow: 0;", text, 1)),
         (rule_phone_fit, "viewport", re.sub(r"<meta name=\"viewport\"[^>]*>", "", text, 1)),
         (rule_phone_fit, "wide width", text.replace("</style>", "  #joke { width: 600px; }\n</style>", 1)),
         (rule_phone_fit, "word wrap", re.sub(r"(overflow-wrap|word-break):[^;]*;", "", text)),
@@ -291,11 +360,16 @@ def rule_font_rule_examples(text):
         out = re.sub(r"(#joke \{[^}]*?)font-size:[^;]*;", lambda m: m.group(1) + f"font-size: {value};", text, 1)
         return out.replace("</style>", extra + "</style>", 1)
 
-    media = "  @media (max-width: 600px) { #joke { font-size: 1.5rem; } }\n"
+    media = "  @media (max-width: 600px) { #joke { font-size: 1.75rem; } }\n"
+    bigger = "  @media (max-width: 600px) { #joke { font-size: 4rem; } }\n"
+    smaller = "  @media (max-width: 600px) { #joke { font-size: 1rem; } }\n"
     cases = [
         ("1.25rem with no scaling", with_joke_font("1.25rem"), True),
         ("large but fixed size", with_joke_font("2.5rem"), True),
         ("clamp below the title size", with_joke_font("clamp(1rem, 4vw, 1.25rem)"), True),
+        ("a phone media query that makes the joke bigger", with_joke_font("2.5rem", bigger), True),
+        ("a phone media query that makes the joke smaller than the title", with_joke_font("2.5rem", smaller), True),
+        ("clamp that is smaller than the title at phone width", with_joke_font("clamp(1rem, 6vw, 2.5rem)"), True),
         ("clamp above title and button", with_joke_font("clamp(1.75rem, 6vw, 2.5rem)"), False),
         ("large size with a narrow media query", with_joke_font("2.5rem", media), False),
     ]
@@ -321,6 +395,7 @@ def rule_phone_fit_examples(text):
         ("min-width 40rem added", add_style("  #next { min-width: 40rem; }"), True),
         ("no viewport tag", re.sub(r"<meta name=\"viewport\"[^>]*>", "", text, 1), True),
         ("word-break instead of overflow-wrap", no_wrap.replace("</style>", "  #joke { word-break: break-word; }\n</style>", 1), False),
+        ("max-width wider than a phone", add_style("  #next { max-width: 40rem; }"), False),
         ("narrow fixed width and relative max-width", add_style("  #next { width: 300px; max-width: 100%; }"), False),
     ]
     for label, page, should_fail in cases:
