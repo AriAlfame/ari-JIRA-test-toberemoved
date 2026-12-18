@@ -153,8 +153,8 @@ def rule_joke_list_and_markup_text(text):
     if not block:
         return "JOKES has no Finnish list"
     items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
-    if len(items) < 3:
-        return f"expected at least 3 Finnish jokes, found {len(items)}"
+    if len(items) < 20:
+        return f"expected at least 20 Finnish jokes, found {len(items)}"
     if any(not i.strip() for i in items):
         return "empty joke in the Finnish list"
     if len(set(items)) != len(items):
