@@ -218,6 +218,22 @@ def rule_joke_count_rule_enforces_minimum(text):
         return f"the rule rejects a Finnish list of 20 jokes: {msg}"
 
 
+def rule_joke_line_break_shape(text):
+    """The joke list rule accepts a question and answer or a one-liner and rejects an empty part or two breaks."""
+    filler = [f"Kysymys {i}?\\nVastaus {i}." for i in range(20)]
+
+    def verdict(joke):
+        return rule_joke_list_and_markup_text(with_finnish_jokes(text, filler + [joke]))
+
+    for good in ("Kysymys?\\nVastaus.", "Pelkkä vitsi."):
+        msg = verdict(good)
+        if msg:
+            return f"the rule rejects {good!r}: {msg}"
+    for bad in ("Kysymys?\\n", "\\nVastaus.", "Kysymys?\\n\\nVastaus.", "A\\nB\\nC"):
+        if not verdict(bad):
+            return f"the rule accepts {bad!r}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -229,6 +245,7 @@ RULES = [
     ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
     ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
     ("joke_count_rule_enforces_minimum", rule_joke_count_rule_enforces_minimum),
+    ("joke_line_break_shape", rule_joke_line_break_shape),
 ]
 
 
