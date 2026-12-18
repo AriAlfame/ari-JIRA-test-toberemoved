@@ -13,6 +13,13 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "jokes.html"
 REPORT = ROOT / "test-report.xml"
 
+# Short politics, religion and swearing stems, matched case-insensitively.
+BAD_STEMS = (
+    "vaali", "politi", "puolue", "eduskun", "presidentti", "hallitus",
+    "jumala", "jeesus", "raamattu", "uskonto", "kirkko", "rukous", "saatana",
+    "perkele", "vittu", "paska", "helvet", "haista",
+)
+
 SKIP_DIRS = {".git", ".factory", "tests", "__pycache__"}
 SOURCE_SUFFIXES = {".html", ".htm", ".js", ".mjs", ".css", ".ts", ".jsx", ".tsx"}
 
@@ -164,6 +171,10 @@ def rule_joke_list_and_markup_text(text):
         parts = i.split("\\n")
         if len(parts) > 2 or (len(parts) == 2 and not all(p.strip() for p in parts)):
             return f"joke needs one line break between a non-empty question and answer: {i}"
+    for i in items:
+        stem = next((b for b in BAD_STEMS if b in i.lower()), None)
+        if stem:
+            return f"joke contains the stem {stem!r}: {i}"
     markup = markup_only(text)
     for shown in ("Vitsigeneraattori", "Seuraava vitsi"):
         if shown in markup:
