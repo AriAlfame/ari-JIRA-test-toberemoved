@@ -615,6 +615,14 @@ def rule_phone_fit_examples(text):
             return f"the phone-fit rule rejects {label}: {msg}"
 
 
+def rule_english_jokes_at_least_20(text):
+    block = re.search(r"\bconst\s+JOKES\s*=\s*\{.*?\ben\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", text, re.S)
+    if not block:
+        return "JOKES has no English list"
+    count = len(re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1)))
+    assert count >= 20, f"JOKES.en has {count} string entries, need at least 20"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -639,6 +647,7 @@ RULES = [
     ("font_rule_examples", rule_font_rule_examples),
     ("phone_fit_examples", rule_phone_fit_examples),
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
+    ("english_jokes_at_least_20", rule_english_jokes_at_least_20),
 ]
 
 
