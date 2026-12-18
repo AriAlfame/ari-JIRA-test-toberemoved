@@ -193,6 +193,31 @@ def rule_joke_list_rule_catches_bad_files(text):
             return f"the rule accepts a file with a {label}"
 
 
+def with_finnish_jokes(text, jokes):
+    """A copy of the app text whose Finnish list holds the given jokes."""
+    items = ",\n".join('    "%s"' % j for j in jokes)
+    return re.sub(
+        r"(\bfi\s*:\s*\[).*?(\])",
+        lambda m: f"{m.group(1)}\n{items}\n  {m.group(2)}",
+        text,
+        count=1,
+        flags=re.S,
+    )
+
+
+def rule_joke_count_rule_enforces_minimum(text):
+    """The joke list rule rejects 3 and 19 Finnish jokes and accepts 20."""
+    def make(n):
+        return with_finnish_jokes(text, [f"Kysymys {i}?\\nVastaus {i}." for i in range(n)])
+
+    for n in (3, 19):
+        if not rule_joke_list_and_markup_text(make(n)):
+            return f"the rule accepts a Finnish list of {n} jokes"
+    msg = rule_joke_list_and_markup_text(make(20))
+    if msg:
+        return f"the rule rejects a Finnish list of 20 jokes: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -203,6 +228,7 @@ RULES = [
     ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
     ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
     ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
+    ("joke_count_rule_enforces_minimum", rule_joke_count_rule_enforces_minimum),
 ]
 
 
