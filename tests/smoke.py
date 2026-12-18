@@ -264,6 +264,20 @@ def rule_joke_stem_guard(text):
             return f"the failure message does not name the joke {bad!r}: {msg}"
 
 
+def rule_finnish_list_is_complete(text):
+    """The app's Finnish list passes the count, duplicate, line-break and stem rules; one duplicated joke fails the duplicate rule."""
+    msg = rule_joke_list_and_markup_text(text)
+    if msg:
+        return f"the app's Finnish list is rejected: {msg}"
+    block = re.search(r"\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    if len(items) < 20:
+        return f"expected at least 20 Finnish jokes, found {len(items)}"
+    msg = rule_joke_list_and_markup_text(with_finnish_jokes(text, items + [items[0]]))
+    if not msg or "duplicate" not in msg:
+        return f"a list with one joke duplicated does not fail the duplicate rule: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -277,6 +291,7 @@ RULES = [
     ("joke_count_rule_enforces_minimum", rule_joke_count_rule_enforces_minimum),
     ("joke_line_break_shape", rule_joke_line_break_shape),
     ("joke_stem_guard", rule_joke_stem_guard),
+    ("finnish_list_is_complete", rule_finnish_list_is_complete),
 ]
 
 
