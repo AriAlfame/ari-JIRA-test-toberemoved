@@ -104,6 +104,95 @@ def rule_no_hardcoded_text(text):
         return f"hardcoded text in attribute: {m.group(0)}"
 
 
+def script_of(text):
+    m = re.search(r"<script\b[^>]*>(.*)</script>", text, re.S | re.I)
+    return m.group(1) if m else ""
+
+
+def rule_page_shows_joke_on_load(text):
+    script = script_of(text)
+    if not re.search(r"\bconst\s+JOKES\s*=\s*\{[^;]*?\bfi\s*:\s*\[", script, re.S):
+        return "JOKES has no Finnish list"
+    start = re.search(r"function\s+start\s*\(\)\s*\{(.*?)\n\}", script, re.S)
+    if not start:
+        return "no start function"
+    body = start.group(1)
+    for what, pat in [
+        ("title from TEXTS", r"getElementById\(\"title\"\)\.textContent\s*=\s*texts\.title"),
+        ("button from TEXTS", r"getElementById\(\"next\"\)\.textContent\s*=\s*texts\.next"),
+        ("texts read from TEXTS", r"texts\s*=\s*TEXTS\["),
+        ("jokes read from JOKES", r"jokes\s*=\s*JOKES\["),
+        ("joke set with textContent", r"joke\.textContent\s*=\s*jokes\["),
+    ]:
+        if not re.search(pat, body):
+            return f"start does not fill {what}"
+    if not re.search(r"^\s*showJoke\(\);", body, re.M):
+        return "start does not show a joke without a click"
+    if not re.search(r"^start\(\);", script, re.M):
+        return "start is never called"
+
+
+def rule_next_button_shows_a_different_joke(text):
+    script = script_of(text)
+    picker = re.search(r"function\s+pickIndex\s*\(\s*length\s*,\s*last\s*\)\s*\{(.*?)\n\}", script, re.S)
+    if not picker:
+        return "no pickIndex(length, last) function"
+    pb = picker.group(1)
+    if not re.search(r"while\s*\([^)]*index\s*===\s*last", pb):
+        return "picker does not pick again when the index equals the last one"
+    if not re.search(r"length\s*>\s*1", pb):
+        return "picker may loop forever with a single joke"
+    if not re.search(r"getElementById\(\"next\"\)\.addEventListener\(\"click\",\s*showJoke\)", script):
+        return "the next button has no click handler that shows a joke"
+    if not re.search(r"last\s*=\s*pickIndex\(\s*jokes\.length\s*,\s*last\s*\)", script):
+        return "showJoke does not pass the last index to the picker"
+
+
+def rule_joke_list_and_markup_text(text):
+    block = re.search(r"\bconst\s+JOKES\s*=\s*\{.*?\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    if not block:
+        return "JOKES has no Finnish list"
+    items = [i[1:-1] for i in re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))]
+    if len(items) < 3:
+        return f"expected at least 3 Finnish jokes, found {len(items)}"
+    if any(not i.strip() for i in items):
+        return "empty joke in the Finnish list"
+    if len(set(items)) != len(items):
+        return "duplicate joke in the Finnish list"
+    markup = markup_only(text)
+    for shown in ("Vitsigeneraattori", "Seuraava vitsi"):
+        if shown in markup:
+            return f"text {shown!r} is written in the markup"
+
+
+def rule_joke_list_rule_catches_bad_files(text):
+    """The joke list rule accepts the app and rejects a duplicate joke and title or button text in the markup."""
+    if rule_joke_list_and_markup_text(text):
+        return f"the rule rejects the app itself: {rule_joke_list_and_markup_text(text)}"
+    block = re.search(r"\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    if not block:
+        return "no fi list in JOKES to build a duplicate from"
+    items = re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))
+    if len(items) < 2:
+        return "need at least two jokes to build a duplicate from"
+    bad = {
+        "duplicated joke": text.replace(items[-1], items[0], 1),
+        "title text in markup": text.replace(
+            '<h1 id="title"></h1>', '<h1 id="title">Vitsigeneraattori</h1>', 1
+        ),
+        "button text in markup": text.replace(
+            '<button id="next" type="button"></button>',
+            '<button id="next" type="button">Seuraava vitsi</button>',
+            1,
+        ),
+    }
+    for label, broken in bad.items():
+        if broken == text:
+            return f"could not build the {label} variant"
+        if not rule_joke_list_and_markup_text(broken):
+            return f"the rule accepts a file with a {label}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -111,6 +200,9 @@ RULES = [
     ("layout_style_markup_script", rule_layout),
     ("no_finnish_in_markup", rule_no_finnish),
     ("no_hardcoded_text_in_markup", rule_no_hardcoded_text),
+    ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
+    ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
+    ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
 ]
 
 
