@@ -193,6 +193,38 @@ def rule_next_button_shows_a_different_joke(text):
         previous = now
 
 
+def rule_joke_list_and_markup_text(text):
+    pass
+
+
+def rule_joke_list_rule_catches_bad_files(text):
+    """The joke list rule accepts the app and rejects a duplicate joke and title or button text in the markup."""
+    if rule_joke_list_and_markup_text(text):
+        return f"the rule rejects the app itself: {rule_joke_list_and_markup_text(text)}"
+    block = re.search(r"\bfi\s*:\s*\[(.*?)\]", text, re.S)
+    if not block:
+        return "no fi list in JOKES to build a duplicate from"
+    items = re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))
+    if len(items) < 2:
+        return "need at least two jokes to build a duplicate from"
+    bad = {
+        "duplicated joke": text.replace(items[-1], items[0], 1),
+        "title text in markup": text.replace(
+            '<h1 id="title"></h1>', '<h1 id="title">Vitsigeneraattori</h1>', 1
+        ),
+        "button text in markup": text.replace(
+            '<button id="next" type="button"></button>',
+            '<button id="next" type="button">Seuraava vitsi</button>',
+            1,
+        ),
+    }
+    for label, broken in bad.items():
+        if broken == text:
+            return f"could not build the {label} variant"
+        if not rule_joke_list_and_markup_text(broken):
+            return f"the rule accepts a file with a {label}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -202,6 +234,7 @@ RULES = [
     ("no_hardcoded_text_in_markup", rule_no_hardcoded_text),
     ("page_shows_joke_on_load", rule_page_shows_joke_on_load),
     ("next_button_shows_a_different_joke", rule_next_button_shows_a_different_joke),
+    ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
 ]
 
 
