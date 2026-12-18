@@ -11,6 +11,8 @@
 - The theme is an attribute on the html element (data-theme). Colours come only from CSS variables defined per theme. Decorations that belong to one theme sit behind that theme's selector, or JS creates them only while the theme is on and removes them after; decorations have pointer-events none. (found: Confluence page 2058649604 v1, Themes)
 - With reduce motion on in the OS, decorative animation stops and static decorations are fine. (found: Confluence spec page 2058944517 v2, chapter 4)
 - Beside the app file there is only a small standard-library Python smoke check in a tests folder, which the factory needs to run; it reads the app file as text and checks structural rules, and it is not a test framework. (lead's call)
+- A plain assertion may use substring checks, counting matches with a regex or split, and simple comparisons of the numbers found that way; it never parses CSS or JS. (you: recommended)
+- The app file is jokes.html in the repository root and the smoke script is smoke.py in the tests folder. (found: the spec names the app file jokes.html in the repository root; the smoke script is named smoke in the tests folder)
 
 ## Review checklist
 - Only the single HTML file holds app code; no separate js or css, no build files, no package manifest, no external URLs. (found: Confluence page 2058649604 v1, Overall)
@@ -18,6 +20,6 @@
 - No per-language branching for jokes and no hardcoded user-visible text outside `TEXTS`. (found: Confluence page 2058649604 v1, Jokes data and UI texts)
 - Every localStorage call is in try/catch and bad stored values fall back to defaults per field. (found: Confluence page 2058649604 v1, Settings)
 - Decorations have pointer-events none and respect the reduce-motion preference. (found: Confluence page 2058649604 v1, Themes; spec page 2058944517 v2, chapter 4)
-- Every test the tests step adds to the smoke check comes with the real rule logic it needs, written in the same step and never an empty stub, because the implementing step may not edit tests; a test never needs a package outside the Python standard library. (you: recommended)
+- Every test the tests step adds to the smoke check is a plain assertion about a fact in the app file read as text, for example that the English joke list has 20 or more strings; no checker rule functions, no parsers, no modified-copy tests, no tests of tests; standard library only. (you: recommended)
 
 ## Example feature
