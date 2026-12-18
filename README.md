@@ -10,10 +10,17 @@ JUnit report to `test-report.xml` in the repository root. To check another HTML
 file, pass its path: `python3 tests/smoke.py path/to/page.html`.
 
 The smoke check verifies the Finnish joke list's count, duplicates, line-break
-shape, and word-stem guard. At merge review, manually check in Chrome that
-clicking “Seuraava vitsi” 30 times never repeats the same joke twice in a row,
-and that a question-and-answer joke appears on two lines. Read the entire list
-for politics, religion, swearing, or meanness about any group, then approve it.
+shape, and word-stem guard. It also checks that `JOKES.en` has at least 20
+string entries and that `TEXTS.en` has the same complete set of keys as
+`TEXTS.fi`. The page remains Finnish; there is no language switch.
+
+At merge review, manually check in Chrome that clicking “Seuraava vitsi” 30
+times never repeats the same joke twice in a row, and that a
+question-and-answer joke appears on two lines. The English collections are not
+shown in the UI: inspect `JOKES.en` and `TEXTS.en` through DevTools, confirm the
+English UI values are “Joke generator” and “Next joke”, read the entire English
+joke list for politics, religion, swearing, or meanness about any group, then
+approve it. This Chrome/DevTools review is pending until a person completes it.
 
 ## Manual Chrome checks
 
