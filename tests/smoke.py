@@ -239,6 +239,20 @@ def rule_joke_line_break_shape(text):
             return f"the rule accepts {bad!r}"
 
 
+def rule_joke_stem_guard(text):
+    """The joke list rule rejects a joke with a politics or religion stem, case-insensitively, and names it."""
+    filler = [f"Kysymys {i}?\\nVastaus {i}." for i in range(20)]
+    msg = rule_joke_list_and_markup_text(text)
+    if msg:
+        return f"the rule rejects the app itself: {msg}"
+    for bad in ("Vaalit ovat tänään.", "Jumala nauroi.", "Kysymys?\\nVastaus on VAALI.", "Kysymys?\\nJUMALAUTA."):
+        msg = rule_joke_list_and_markup_text(with_finnish_jokes(text, filler + [bad]))
+        if not msg:
+            return f"the rule accepts {bad!r}"
+        if bad.split("\\n")[0] not in msg:
+            return f"the failure message does not name the joke {bad!r}: {msg}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -251,6 +265,7 @@ RULES = [
     ("joke_list_rule_catches_bad_files", rule_joke_list_rule_catches_bad_files),
     ("joke_count_rule_enforces_minimum", rule_joke_count_rule_enforces_minimum),
     ("joke_line_break_shape", rule_joke_line_break_shape),
+    ("joke_stem_guard", rule_joke_stem_guard),
 ]
 
 
