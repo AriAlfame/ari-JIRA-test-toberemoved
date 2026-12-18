@@ -326,6 +326,18 @@ def rule_question_and_answer_on_two_lines(text):
             return f"the check accepts a file with {label}"
 
 
+def rule_list_ready_for_read_through(text):
+    """The real list holds no word stem, and each stem on the guard list is rejected in a joke, so the reviewer reads only for meanness, which the guard does not detect."""
+    msg = rule_joke_list_and_markup_text(text)
+    if msg:
+        return f"the list is not ready for the reviewer: {msg}"
+    filler = [f"Kysymys {i}?\\nVastaus {i}." for i in range(20)]
+    for stem in BAD_STEMS:
+        joke = f"Kysymys?\\nVastaus {stem.upper()}ISSA."
+        if not rule_joke_list_and_markup_text(with_finnish_jokes(text, filler + [joke])):
+            return f"the stem guard accepts a joke with the stem {stem!r}"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -342,6 +354,7 @@ RULES = [
     ("finnish_list_is_complete", rule_finnish_list_is_complete),
     ("no_repeat_in_a_row_holds", rule_no_repeat_in_a_row_holds),
     ("question_and_answer_on_two_lines", rule_question_and_answer_on_two_lines),
+    ("list_ready_for_read_through", rule_list_ready_for_read_through),
 ]
 
 
