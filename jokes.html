@@ -209,8 +209,10 @@ function start() {
     showJoke();
   }
   function selectLanguage(code) {
+    if (code !== settings.language) {
+      last = -1;
+    }
     settings.language = code;
-    last = -1;
     saveSettings(settings);
     render();
   }
