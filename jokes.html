@@ -24,6 +24,26 @@
     color: var(--fg);
     font-family: system-ui, sans-serif;
   }
+  #languages {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  #languages button {
+    font: inherit;
+    padding: 0.3rem 0.8rem;
+    border: 2px solid var(--accent);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  #languages button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: bold;
+  }
   #title {
     margin: 0;
     font-size: 1.5rem;
@@ -53,6 +73,10 @@
 </style>
 </head>
 <body>
+<div id="languages">
+  <button type="button" data-language="fi" aria-pressed="false"></button>
+  <button type="button" data-language="en" aria-pressed="false"></button>
+</div>
 <h1 id="title"></h1>
 <div id="joke"></div>
 <button id="next" type="button"></button>
@@ -109,11 +133,15 @@ const JOKES = {
 const TEXTS = {
   fi: {
     title: "Vitsigeneraattori",
-    next: "Seuraava vitsi"
+    next: "Seuraava vitsi",
+    languageFi: "FI",
+    languageEn: "EN"
   },
   en: {
     title: "Joke generator",
-    next: "Next joke"
+    next: "Next joke",
+    languageFi: "FI",
+    languageEn: "EN"
   }
 };
 
@@ -130,19 +158,37 @@ function pickIndex(length, last) {
 
 function start() {
   const settings = { ...DEFAULT_SETTINGS };
-  const texts = TEXTS[settings.language];
-  document.title = texts.title;
-  document.getElementById("title").textContent = texts.title;
-  document.getElementById("next").textContent = texts.next;
   const joke = document.getElementById("joke");
+  const buttons = document.querySelectorAll("[data-language]");
   let last = -1;
   function showJoke() {
     const jokes = JOKES[settings.language];
     last = pickIndex(jokes.length, last);
     joke.textContent = jokes[last];
   }
+  function render() {
+    const texts = TEXTS[settings.language];
+    document.documentElement.lang = settings.language;
+    document.title = texts.title;
+    document.getElementById("title").textContent = texts.title;
+    document.getElementById("next").textContent = texts.next;
+    buttons.forEach((button) => {
+      const code = button.dataset.language;
+      button.textContent = texts["language" + code.charAt(0).toUpperCase() + code.slice(1)];
+      button.setAttribute("aria-pressed", String(code === settings.language));
+    });
+    showJoke();
+  }
+  function selectLanguage(code) {
+    settings.language = code;
+    last = -1;
+    render();
+  }
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => selectLanguage(button.dataset.language));
+  });
   document.getElementById("next").addEventListener("click", showJoke);
-  showJoke();
+  render();
 }
 
 start();
