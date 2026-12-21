@@ -617,11 +617,9 @@ def rule_phone_fit_examples(text):
 
 def rule_english_jokes_at_least_20(text):
     section = re.search(r"\bconst\s+JOKES\s*=\s*\{(.*?)\n\};", text, re.S)
-    if not section:
-        return "no JOKES section"
+    assert section, "no JOKES section"
     block = re.search(r"\ben\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", section.group(1))
-    if not block:
-        return "JOKES has no English list"
+    assert block, "JOKES has no English list"
     count = len(re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1)))
     assert count >= 20, f"JOKES.en has {count} string entries, need at least 20"
 
