@@ -24,6 +24,26 @@
     color: var(--fg);
     font-family: system-ui, sans-serif;
   }
+  #languages {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  #languages button {
+    font: inherit;
+    padding: 0.3rem 0.8rem;
+    border: 2px solid var(--accent);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  #languages button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: bold;
+  }
   #title {
     margin: 0;
     font-size: 1.5rem;
@@ -53,6 +73,10 @@
 </style>
 </head>
 <body>
+<div id="languages">
+  <button type="button" data-language="fi" aria-pressed="false"></button>
+  <button type="button" data-language="en" aria-pressed="false"></button>
+</div>
 <h1 id="title"></h1>
 <div id="joke"></div>
 <button id="next" type="button"></button>
@@ -80,13 +104,44 @@ const JOKES = {
     "Miksi pizza ei pelannut piilosta?\nSe oli aina täytteellä.",
     "Mitä pilvi sanoi auringolle?\nOlen ihan sumussa sinusta.",
     "Mikä puu on aina hyvällä tuulella?\nLeppä."
+  ],
+  en: [
+    "Why did the scarecrow win an award?\nHe was outstanding in his field.",
+    "What do you call a fish with no eyes?\nA fsh.",
+    "Why did the bicycle fall over?\nIt was two tired.",
+    "What do you call cheese that isn't yours?\nNacho cheese.",
+    "Why can't a nose be 12 inches long?\nBecause then it would be a foot.",
+    "What did the ocean say to the beach?\nNothing, it just waved.",
+    "Why did the math book look sad?\nIt had too many problems.",
+    "What do you call a sleeping dinosaur?\nA dino-snore.",
+    "Why do bees have sticky hair?\nBecause they use honeycombs.",
+    "What kind of tree fits in your hand?\nA palm tree.",
+    "Why did the cookie go to the doctor?\nIt felt crummy.",
+    "What did one wall say to the other?\nI'll meet you at the corner.",
+    "Why was the computer cold?\nIt left its Windows open.",
+    "What do you call a bear with no teeth?\nA gummy bear.",
+    "Why did the golfer bring two pairs of pants?\nIn case he got a hole in one.",
+    "What do you call a snowman in July?\nA puddle.",
+    "Why don't eggs tell jokes?\nThey'd crack each other up.",
+    "How does a penguin build its house?\nIgloos it together.",
+    "I used to hate facial hair, but then it grew on me.",
+    "I'm reading a book about anti-gravity. It's impossible to put down.",
+    "What did the left eye say to the right eye?\nBetween us, something smells."
   ]
 };
 
 const TEXTS = {
   fi: {
     title: "Vitsigeneraattori",
-    next: "Seuraava vitsi"
+    next: "Seuraava vitsi",
+    languageFi: "FI",
+    languageEn: "EN"
+  },
+  en: {
+    title: "Joke generator",
+    next: "Next joke",
+    languageFi: "FI",
+    languageEn: "EN"
   }
 };
 
@@ -101,20 +156,71 @@ function pickIndex(length, last) {
   return index;
 }
 
+function readSettings() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  } catch (e) {
+    return { ...DEFAULT_SETTINGS };
+  }
+  if (saved === null || typeof saved !== "object" || Array.isArray(saved)) {
+    return { ...DEFAULT_SETTINGS };
+  }
+  const merged = { ...DEFAULT_SETTINGS, ...saved };
+  const supported =
+    typeof merged.language === "string" &&
+    Object.prototype.hasOwnProperty.call(JOKES, merged.language) &&
+    Object.prototype.hasOwnProperty.call(TEXTS, merged.language);
+  if (!supported) {
+    merged.language = DEFAULT_SETTINGS.language;
+  }
+  return merged;
+}
+
+function saveSettings(settings) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch (e) {
+    // Storage may be blocked or full; the page works without saving.
+  }
+}
+
 function start() {
-  const texts = TEXTS[DEFAULT_SETTINGS.language];
-  document.title = texts.title;
-  document.getElementById("title").textContent = texts.title;
-  document.getElementById("next").textContent = texts.next;
-  const jokes = JOKES[DEFAULT_SETTINGS.language];
+  const settings = readSettings();
   const joke = document.getElementById("joke");
+  const buttons = document.querySelectorAll("[data-language]");
   let last = -1;
   function showJoke() {
+    const jokes = JOKES[settings.language];
     last = pickIndex(jokes.length, last);
     joke.textContent = jokes[last];
   }
+  function render() {
+    const texts = TEXTS[settings.language];
+    document.documentElement.lang = settings.language;
+    document.title = texts.title;
+    document.getElementById("title").textContent = texts.title;
+    document.getElementById("next").textContent = texts.next;
+    buttons.forEach((button) => {
+      const code = button.dataset.language;
+      button.textContent = texts["language" + code.charAt(0).toUpperCase() + code.slice(1)];
+      button.setAttribute("aria-pressed", String(code === settings.language));
+    });
+    showJoke();
+  }
+  function selectLanguage(code) {
+    if (code !== settings.language) {
+      last = -1;
+    }
+    settings.language = code;
+    saveSettings(settings);
+    render();
+  }
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => selectLanguage(button.dataset.language));
+  });
   document.getElementById("next").addEventListener("click", showJoke);
-  showJoke();
+  render();
 }
 
 start();

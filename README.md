@@ -9,11 +9,41 @@ Run the structural smoke check with `python3 tests/smoke.py`. It writes the
 JUnit report to `test-report.xml` in the repository root. To check another HTML
 file, pass its path: `python3 tests/smoke.py path/to/page.html`.
 
-The smoke check verifies the Finnish joke list's count, duplicates, line-break
-shape, and word-stem guard. At merge review, manually check in Chrome that
-clicking “Seuraava vitsi” 30 times never repeats the same joke twice in a row,
-and that a question-and-answer joke appears on two lines. Read the entire list
-for politics, religion, swearing, or meanness about any group, then approve it.
+The page provides FI and EN controls in the top-right corner. It starts in
+Finnish unless a supported language choice was previously saved in
+`localStorage` under `jokeGenerator.settings`; selecting a language updates the
+title, next-joke button, displayed joke, and active control immediately. The
+choice is saved as JSON. If saved settings are missing, invalid, unsupported,
+or inaccessible, the page falls back to Finnish; storage failures do not prevent
+using the page.
+
+The smoke check verifies source structure and selected data properties: the
+Finnish joke list's count, duplicates, line-break shape, and word-stem guard;
+English joke data; matching Finnish and English text keys; and the presence of
+language controls, language-keyed joke lookup, handlers, and settings
+read/write. These checks do not execute the page or prove that switching,
+rendering, persistence, random selection, or storage error handling works.
+
+The following human merge checks in Chrome on the local file are pending; do
+not treat structural smoke checks as a substitute:
+
+Human approval of the new English joke list by a person at human merge review is
+also pending. Structural checks are not content approval, and this approval is
+not required before opening the delivery pull request.
+
+- On first opening without a saved choice, verify the Finnish joke, title
+  “Vitsigeneraattori,” next button “Seuraava vitsi,” and active FI control.
+- Verify FI → EN → FI updates the displayed joke, title, next-button text, and
+  active control each time.
+- Select EN, click Next repeatedly, and confirm English jokes do not repeat
+  consecutively; verify the one-joke case may repeat.
+- Select EN, close and reopen the file, and confirm the first render is English
+  with EN active and the saved JSON language is `en`.
+- Check missing, invalid, and unsupported saved settings, plus blocked storage
+  reads and writes: Finnish is the fallback where no readable supported choice
+  exists, the page remains usable, and there is no popup or uncaught console
+  error.
+- Confirm the title and joke layout, narrow-screen wrapping, and clean console.
 
 ## Manual Chrome checks
 

@@ -615,6 +615,118 @@ def rule_phone_fit_examples(text):
             return f"the phone-fit rule rejects {label}: {msg}"
 
 
+def rule_english_jokes_at_least_20(text):
+    section = re.search(r"\bconst\s+JOKES\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no JOKES section"
+    block = re.search(r"\ben\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", section.group(1))
+    assert block, "JOKES has no English list"
+    count = len(re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1)))
+    assert count >= 20, f"JOKES.en has {count} string entries, need at least 20"
+
+
+def rule_english_text_keys_match_finnish(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    keys = {}
+    for lang in ("fi", "en"):
+        inner = re.search(r"\b" + lang + r"\s*:\s*\{([^}]*)\}", section.group(1))
+        assert inner, f"TEXTS has no {lang} object"
+        keys[lang] = set(re.findall(r"^\s*(\w+)\s*:", inner.group(1), re.M))
+    assert "title" in keys["fi"] and "next" in keys["fi"], "Finnish texts lack title or next"
+    assert keys["en"] == keys["fi"], f"English text keys {sorted(keys['en'])} differ from Finnish {sorted(keys['fi'])}"
+
+
+def rule_english_text_values(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    inner = re.search(r"\ben\s*:\s*\{([^}]*)\}", section.group(1))
+    assert inner, "TEXTS has no en object"
+    assert re.search(r'^\s*title\s*:\s*"Joke generator"\s*,?\s*$', inner.group(1), re.M), "TEXTS.en.title is not \"Joke generator\""
+    assert re.search(r'^\s*next\s*:\s*"Next joke"\s*,?\s*$', inner.group(1), re.M), "TEXTS.en.next is not \"Next joke\""
+
+
+def rule_english_question_and_answer_in_one_string(text):
+    section = re.search(r"\bconst\s+JOKES\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no JOKES section"
+    block = re.search(r"\ben\s*:\s*\[((?:\"(?:[^\"\\]|\\.)*\"|[^\]\"])*)\]", section.group(1))
+    assert block, "JOKES has no English list"
+    strings = re.findall(r'"(?:[^"\\]|\\.)*"', block.group(1))
+    assert any("\\n" in item for item in strings), "no English joke has a line break inside one string"
+
+
+def rule_next_joke_uses_current_language(text):
+    start = re.search(r"function\s+showJoke\s*\(\)\s*\{", text)
+    assert start, "no showJoke function"
+    body = text[start.end():text.find("\n  }", start.end())]
+    assert re.search(r"JOKES\[\s*settings\.language\s*\]", body), (
+        "showJoke does not look jokes up by JOKES[settings.language]"
+    )
+
+
+def rule_language_buttons_are_empty_native_controls(text):
+    for lang in ("fi", "en"):
+        found = re.findall(
+            r"<button\b[^>]*\bdata-language=\"" + lang + r"\"[^>]*>(.*?)</button>",
+            markup_only(text), re.S,
+        )
+        assert len(found) == 1, f"expected one native button with data-language={lang}, found {len(found)}"
+        assert found[0].strip() == "", f"the {lang} button is not empty in markup"
+
+
+def rule_language_labels_in_both_texts(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    for lang in ("fi", "en"):
+        inner = re.search(r"\b" + lang + r"\s*:\s*\{([^}]*)\}", section.group(1))
+        assert inner, f"TEXTS has no {lang} object"
+        assert re.search(r"\blanguageFi\s*:\s*\"FI\"", inner.group(1)), f"{lang} texts lack languageFi FI"
+        assert re.search(r"\blanguageEn\s*:\s*\"EN\"", inner.group(1)), f"{lang} texts lack languageEn EN"
+
+
+def rule_language_click_handlers(text):
+    script = re.search(r"<script\b[^>]*>(.*?)</script>", text, re.S | re.I).group(1)
+    assert re.search(r"\bsettings\.language\s*=[^=]", script), "no code assigns the selected language"
+    assert re.search(r"data-language|dataset\.language", script), "script does not find the language buttons"
+    assert len(re.findall(r"addEventListener\(\s*[\"']click[\"']", script)) >= 2, (
+        "expected click handlers for Next and the language buttons"
+    )
+
+
+def script_text(text):
+    return re.search(r"<script\b[^>]*>(.*?)</script>", text, re.S | re.I).group(1)
+
+
+def rule_settings_read_at_startup(text):
+    script = script_text(text)
+    assert re.search(r"localStorage\.getItem\(\s*STORAGE_KEY\s*\)", script), "no localStorage read under STORAGE_KEY"
+    assert re.search(r"JSON\.parse\(", script), "stored settings are not parsed as JSON"
+
+
+def rule_selected_language_saved_as_json(text):
+    script = script_text(text)
+    assert re.search(r"localStorage\.setItem\(\s*STORAGE_KEY\s*,\s*JSON\.stringify\(", script), (
+        "selection is not saved with localStorage.setItem(STORAGE_KEY, JSON.stringify(...))"
+    )
+    sel = re.search(r"function\s+selectLanguage\s*\([^)]*\)\s*\{(.*?)\n  }", script, re.S)
+    assert sel, "no selectLanguage function"
+    assert re.search(r"\bsave\w*\(", sel.group(1)), "selectLanguage does not save the settings"
+
+
+def rule_reselecting_active_language_keeps_picker_history(text):
+    sel = re.search(r"function\s+selectLanguage\s*\((\w+)\)\s*\{(.*?)\n  }", script_text(text), re.S)
+    assert sel, "no selectLanguage function"
+    param, body = sel.group(1), sel.group(2)
+    compare = re.search(
+        r"\b" + param + r"\s*[!=]==?\s*settings\.language\b|\bsettings\.language\s*[!=]==?\s*" + param + r"\b",
+        body,
+    )
+    reset = re.search(r"\blast\s*=\s*-1", body)
+    assert compare, "selectLanguage does not compare the chosen language with the current one"
+    assert reset and compare.start() < reset.start(), (
+        "the picker history is reset before checking that the language changes"
+    )
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -639,6 +751,17 @@ RULES = [
     ("font_rule_examples", rule_font_rule_examples),
     ("phone_fit_examples", rule_phone_fit_examples),
     ("page_rules_catch_broken_copies", rule_page_rules_catch_broken_copies),
+    ("english_jokes_at_least_20", rule_english_jokes_at_least_20),
+    ("english_text_keys_match_finnish", rule_english_text_keys_match_finnish),
+    ("english_text_values", rule_english_text_values),
+    ("english_question_and_answer_in_one_string", rule_english_question_and_answer_in_one_string),
+    ("next_joke_uses_current_language", rule_next_joke_uses_current_language),
+    ("language_buttons_are_empty_native_controls", rule_language_buttons_are_empty_native_controls),
+    ("language_labels_in_both_texts", rule_language_labels_in_both_texts),
+    ("language_click_handlers", rule_language_click_handlers),
+    ("reselecting_active_language_keeps_picker_history", rule_reselecting_active_language_keeps_picker_history),
+    ("settings_read_at_startup", rule_settings_read_at_startup),
+    ("selected_language_saved_as_json", rule_selected_language_saved_as_json),
 ]
 
 
