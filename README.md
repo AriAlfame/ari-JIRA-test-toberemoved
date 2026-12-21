@@ -9,18 +9,37 @@ Run the structural smoke check with `python3 tests/smoke.py`. It writes the
 JUnit report to `test-report.xml` in the repository root. To check another HTML
 file, pass its path: `python3 tests/smoke.py path/to/page.html`.
 
-The smoke check verifies the Finnish joke list's count, duplicates, line-break
-shape, and word-stem guard. It also checks that `JOKES.en` has at least 20
-string entries and that `TEXTS.en` has the same complete set of keys as
-`TEXTS.fi`. The page remains Finnish; there is no language switch.
+The page provides FI and EN controls in the top-right corner. It starts in
+Finnish unless a supported language choice was previously saved in
+`localStorage` under `jokeGenerator.settings`; selecting a language updates the
+title, next-joke button, displayed joke, and active control immediately. The
+choice is saved as JSON. If saved settings are missing, invalid, unsupported,
+or inaccessible, the page falls back to Finnish; storage failures do not prevent
+using the page.
 
-At merge review, manually check in Chrome that clicking “Seuraava vitsi” 30
-times never repeats the same joke twice in a row, and that a
-question-and-answer joke appears on two lines. The English collections are not
-shown in the UI: inspect `JOKES.en` and `TEXTS.en` through DevTools, confirm the
-English UI values are “Joke generator” and “Next joke”, read the entire English
-joke list for politics, religion, swearing, or meanness about any group, then
-approve it. This Chrome/DevTools review is pending until a person completes it.
+The smoke check verifies source structure and selected data properties: the
+Finnish joke list's count, duplicates, line-break shape, and word-stem guard;
+English joke data; matching Finnish and English text keys; and the presence of
+language controls, language-keyed joke lookup, handlers, and settings
+read/write. These checks do not execute the page or prove that switching,
+rendering, persistence, random selection, or storage error handling works.
+
+The following human merge checks in Chrome on the local file are pending; do
+not treat structural smoke checks as a substitute:
+
+- On first opening without a saved choice, verify the Finnish joke, title
+  “Vitsigeneraattori,” next button “Seuraava vitsi,” and active FI control.
+- Verify FI → EN → FI updates the displayed joke, title, next-button text, and
+  active control each time.
+- Select EN, click Next repeatedly, and confirm English jokes do not repeat
+  consecutively; verify the one-joke case may repeat.
+- Select EN, close and reopen the file, and confirm the first render is English
+  with EN active and the saved JSON language is `en`.
+- Check missing, invalid, and unsupported saved settings, plus blocked storage
+  reads and writes: Finnish is the fallback where no readable supported choice
+  exists, the page remains usable, and there is no popup or uncaught console
+  error.
+- Confirm the title and joke layout, narrow-screen wrapping, and clean console.
 
 ## Manual Chrome checks
 
