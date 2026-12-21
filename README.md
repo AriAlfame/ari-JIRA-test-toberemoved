@@ -27,6 +27,10 @@ rendering, persistence, random selection, or storage error handling works.
 The following human merge checks in Chrome on the local file are pending; do
 not treat structural smoke checks as a substitute:
 
+Human approval of the new English joke list by a person at human merge review is
+also pending. Structural checks are not content approval, and this approval is
+not required before opening the delivery pull request.
+
 - On first opening without a saved choice, verify the Finnish joke, title
   “Vitsigeneraattori,” next button “Seuraava vitsi,” and active FI control.
 - Verify FI → EN → FI updates the displayed joke, title, next-button text, and
