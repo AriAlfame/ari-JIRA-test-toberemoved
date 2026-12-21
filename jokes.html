@@ -129,14 +129,15 @@ function pickIndex(length, last) {
 }
 
 function start() {
-  const texts = TEXTS[DEFAULT_SETTINGS.language];
+  const settings = { ...DEFAULT_SETTINGS };
+  const texts = TEXTS[settings.language];
   document.title = texts.title;
   document.getElementById("title").textContent = texts.title;
   document.getElementById("next").textContent = texts.next;
-  const jokes = JOKES[DEFAULT_SETTINGS.language];
   const joke = document.getElementById("joke");
   let last = -1;
   function showJoke() {
+    const jokes = JOKES[settings.language];
     last = pickIndex(jokes.length, last);
     joke.textContent = jokes[last];
   }
