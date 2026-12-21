@@ -156,8 +156,37 @@ function pickIndex(length, last) {
   return index;
 }
 
+function readSettings() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  } catch (e) {
+    return { ...DEFAULT_SETTINGS };
+  }
+  if (saved === null || typeof saved !== "object" || Array.isArray(saved)) {
+    return { ...DEFAULT_SETTINGS };
+  }
+  const merged = { ...DEFAULT_SETTINGS, ...saved };
+  const supported =
+    typeof merged.language === "string" &&
+    Object.prototype.hasOwnProperty.call(JOKES, merged.language) &&
+    Object.prototype.hasOwnProperty.call(TEXTS, merged.language);
+  if (!supported) {
+    merged.language = DEFAULT_SETTINGS.language;
+  }
+  return merged;
+}
+
+function saveSettings(settings) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch (e) {
+    // Storage may be blocked or full; the page works without saving.
+  }
+}
+
 function start() {
-  const settings = { ...DEFAULT_SETTINGS };
+  const settings = readSettings();
   const joke = document.getElementById("joke");
   const buttons = document.querySelectorAll("[data-language]");
   let last = -1;
@@ -182,6 +211,7 @@ function start() {
   function selectLanguage(code) {
     settings.language = code;
     last = -1;
+    saveSettings(settings);
     render();
   }
   buttons.forEach((button) => {
