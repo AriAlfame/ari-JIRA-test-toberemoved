@@ -714,6 +714,21 @@ def rule_selected_language_saved_as_json(text):
     assert re.search(r"\bsave\w*\(", sel.group(1)), "selectLanguage does not save the settings"
 
 
+def rule_reselecting_active_language_keeps_picker_history(text):
+    sel = re.search(r"function\s+selectLanguage\s*\((\w+)\)\s*\{(.*?)\n  }", script_text(text), re.S)
+    assert sel, "no selectLanguage function"
+    param, body = sel.group(1), sel.group(2)
+    compare = re.search(
+        r"\b" + param + r"\s*[!=]==?\s*settings\.language\b|\bsettings\.language\s*[!=]==?\s*" + param + r"\b",
+        body,
+    )
+    reset = re.search(r"\blast\s*=\s*-1", body)
+    assert compare, "selectLanguage does not compare the chosen language with the current one"
+    assert reset and compare.start() < reset.start(), (
+        "the picker history is reset before checking that the language changes"
+    )
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -746,6 +761,7 @@ RULES = [
     ("language_buttons_are_empty_native_controls", rule_language_buttons_are_empty_native_controls),
     ("language_labels_in_both_texts", rule_language_labels_in_both_texts),
     ("language_click_handlers", rule_language_click_handlers),
+    ("reselecting_active_language_keeps_picker_history", rule_reselecting_active_language_keeps_picker_history),
     ("settings_read_at_startup", rule_settings_read_at_startup),
     ("selected_language_saved_as_json", rule_selected_language_saved_as_json),
 ]
