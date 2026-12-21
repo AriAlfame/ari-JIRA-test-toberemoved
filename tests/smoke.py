@@ -656,6 +656,15 @@ def rule_english_question_and_answer_in_one_string(text):
     assert any("\\n" in item for item in strings), "no English joke has a line break inside one string"
 
 
+def rule_next_joke_uses_current_language(text):
+    start = re.search(r"function\s+showJoke\s*\(\)\s*\{", text)
+    assert start, "no showJoke function"
+    body = text[start.end():text.find("\n  }", start.end())]
+    assert re.search(r"JOKES\[\s*settings\.language\s*\]", body), (
+        "showJoke does not look jokes up by JOKES[settings.language]"
+    )
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -684,6 +693,7 @@ RULES = [
     ("english_text_keys_match_finnish", rule_english_text_keys_match_finnish),
     ("english_text_values", rule_english_text_values),
     ("english_question_and_answer_in_one_string", rule_english_question_and_answer_in_one_string),
+    ("next_joke_uses_current_language", rule_next_joke_uses_current_language),
 ]
 
 
