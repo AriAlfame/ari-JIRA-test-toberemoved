@@ -665,6 +665,35 @@ def rule_next_joke_uses_current_language(text):
     )
 
 
+def rule_language_buttons_are_empty_native_controls(text):
+    for lang in ("fi", "en"):
+        found = re.findall(
+            r"<button\b[^>]*\bdata-language=\"" + lang + r"\"[^>]*>(.*?)</button>",
+            markup_only(text), re.S,
+        )
+        assert len(found) == 1, f"expected one native button with data-language={lang}, found {len(found)}"
+        assert found[0].strip() == "", f"the {lang} button is not empty in markup"
+
+
+def rule_language_labels_in_both_texts(text):
+    section = re.search(r"\bconst\s+TEXTS\s*=\s*\{(.*?)\n\};", text, re.S)
+    assert section, "no TEXTS section"
+    for lang in ("fi", "en"):
+        inner = re.search(r"\b" + lang + r"\s*:\s*\{([^}]*)\}", section.group(1))
+        assert inner, f"TEXTS has no {lang} object"
+        assert re.search(r"\blanguageFi\s*:\s*\"FI\"", inner.group(1)), f"{lang} texts lack languageFi FI"
+        assert re.search(r"\blanguageEn\s*:\s*\"EN\"", inner.group(1)), f"{lang} texts lack languageEn EN"
+
+
+def rule_language_click_handlers(text):
+    script = re.search(r"<script\b[^>]*>(.*?)</script>", text, re.S | re.I).group(1)
+    assert re.search(r"\bsettings\.language\s*=[^=]", script), "no code assigns the selected language"
+    assert re.search(r"data-language|dataset\.language", script), "script does not find the language buttons"
+    assert len(re.findall(r"addEventListener\(\s*[\"']click[\"']", script)) >= 2, (
+        "expected click handlers for Next and the language buttons"
+    )
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -694,6 +723,9 @@ RULES = [
     ("english_text_values", rule_english_text_values),
     ("english_question_and_answer_in_one_string", rule_english_question_and_answer_in_one_string),
     ("next_joke_uses_current_language", rule_next_joke_uses_current_language),
+    ("language_buttons_are_empty_native_controls", rule_language_buttons_are_empty_native_controls),
+    ("language_labels_in_both_texts", rule_language_labels_in_both_texts),
+    ("language_click_handlers", rule_language_click_handlers),
 ]
 
 
