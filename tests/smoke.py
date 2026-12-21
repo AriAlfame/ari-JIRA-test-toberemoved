@@ -694,6 +694,26 @@ def rule_language_click_handlers(text):
     )
 
 
+def script_text(text):
+    return re.search(r"<script\b[^>]*>(.*?)</script>", text, re.S | re.I).group(1)
+
+
+def rule_settings_read_at_startup(text):
+    script = script_text(text)
+    assert re.search(r"localStorage\.getItem\(\s*STORAGE_KEY\s*\)", script), "no localStorage read under STORAGE_KEY"
+    assert re.search(r"JSON\.parse\(", script), "stored settings are not parsed as JSON"
+
+
+def rule_selected_language_saved_as_json(text):
+    script = script_text(text)
+    assert re.search(r"localStorage\.setItem\(\s*STORAGE_KEY\s*,\s*JSON\.stringify\(", script), (
+        "selection is not saved with localStorage.setItem(STORAGE_KEY, JSON.stringify(...))"
+    )
+    sel = re.search(r"function\s+selectLanguage\s*\([^)]*\)\s*\{(.*?)\n  }", script, re.S)
+    assert sel, "no selectLanguage function"
+    assert re.search(r"\bsave\w*\(", sel.group(1)), "selectLanguage does not save the settings"
+
+
 RULES = [
     ("no_external_urls", rule_no_external_urls),
     ("single_app_file", rule_single_app_file),
@@ -726,6 +746,8 @@ RULES = [
     ("language_buttons_are_empty_native_controls", rule_language_buttons_are_empty_native_controls),
     ("language_labels_in_both_texts", rule_language_labels_in_both_texts),
     ("language_click_handlers", rule_language_click_handlers),
+    ("settings_read_at_startup", rule_settings_read_at_startup),
+    ("selected_language_saved_as_json", rule_selected_language_saved_as_json),
 ]
 
 
